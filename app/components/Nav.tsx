@@ -53,7 +53,7 @@ export default function Nav() {
         className="flex items-end gap-2 text-[clamp(1.25rem,2.5vw,2rem)] font-bold text-white"
       >
 <Image
-      src="/logo.jpg"
+      src="/logo.png"
       alt=""
       width={64}
       height={64}

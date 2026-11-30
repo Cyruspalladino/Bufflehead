@@ -50,9 +50,33 @@ body {
 
 }
 
-.app-button:hover:not(:disabled) {
-  --btn-color-1: #35a894;
-  --btn-color-2: #904792;
-  --border-color: #35a894;
+.app-button:hover:not(:disabled) { 
+  --btn-color-1: #35a89596;
+  --btn-color-2: #904792b6;
+  --border-color: #35a89596;
   color: #ffffff;
+}
+
+@keyframes aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-6%, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, -10px, 0) scale(1.08);
+  }
+}
+
+.aurora-glow {
+  animation: aurora-drift 18s ease-in-out infinite;
+}
+
+.aurora-purple {
+  animation-delay: -9s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-glow {
+    animation: none;
+  }
 }
