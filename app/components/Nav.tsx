@@ -47,12 +47,17 @@ export default function Nav() {
 
   return (
     <nav className="flex items-center justify-between border-b px-6 py-4">
-      <Link href={homeHref} className="text-lg font-bold">
+      <Link href={homeHref} className="text-lg font-bold text-accent">
         Bufflehead
       </Link>
 
-      {loaded && (
-        <div className="flex items-center gap-5 text-sm">
+      <div className="flex items-center gap-5 text-sm">
+        <Link href="/about" className="hover:underline">
+          About
+        </Link>
+
+        {loaded && (
+          <>
           {loggedIn && role === 'member' && (
             <Link href="/home" className="hover:underline">
               My gyms
@@ -81,8 +86,9 @@ export default function Nav() {
               </Link>
             </>
           )}
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </nav>
   )
 }

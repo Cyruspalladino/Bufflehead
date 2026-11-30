@@ -14,6 +14,9 @@ export default function MemberHome() {
   const [allGyms, setAllGyms] = useState<Gym[]>([])
   const [savedIds, setSavedIds] = useState<number[]>([])
   const [adding, setAdding] = useState(false)
+  const [gymSearch, setGymSearch] = useState('')
+  const [selectedGymId, setSelectedGymId] = useState<number | null>(null)
+  const [gymSearchFocused, setGymSearchFocused] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -45,6 +48,30 @@ export default function MemberHome() {
 
   const myGyms = allGyms.filter((g) => savedIds.includes(g.id))
   const available = allGyms.filter((g) => !savedIds.includes(g.id))
+  const searchResults = gymSearch.trim()
+    ? available.filter((gym) =>
+        gym.name.toLowerCase().includes(gymSearch.trim().toLowerCase()),
+      )
+    : available
+
+  function openGymSearch() {
+    setGymSearch('')
+    setSelectedGymId(null)
+    setGymSearchFocused(false)
+    setAdding(true)
+  }
+
+  function closeGymSearch() {
+    setGymSearch('')
+    setSelectedGymId(null)
+    setGymSearchFocused(false)
+    setAdding(false)
+  }
+
+  function selectGym(gym: Gym) {
+    setGymSearch(gym.name)
+    setSelectedGymId(gym.id)
+  }
 
   async function addGym(gymId: number) {
     if (!userId) return
@@ -54,7 +81,7 @@ export default function MemberHome() {
       .insert({ user_id: userId, gym_id: gymId })
     if (error) return setError(error.message)
     setSavedIds((ids) => [...ids, gymId])
-    setAdding(false)
+    closeGymSearch()
   }
 
   async function removeGym(gymId: number) {
@@ -81,7 +108,7 @@ export default function MemberHome() {
         <h2 className="text-lg font-semibold">My gyms</h2>
         {myGyms.length > 0 && (
           <button
-            onClick={() => setAdding((a) => !a)}
+            onClick={() => (adding ? closeGymSearch() : openGymSearch())}
             className="rounded-lg border px-3 py-1.5 text-sm"
           >
             {adding ? 'Cancel' : '+ Add a gym'}
@@ -97,7 +124,7 @@ export default function MemberHome() {
           </p>
           {!adding && (
             <button
-              onClick={() => setAdding(true)}
+              onClick={openGymSearch}
               className="mt-4 rounded-lg border px-4 py-2"
             >
               Add a gym
@@ -130,33 +157,79 @@ export default function MemberHome() {
 
       {adding && (
         <div className="mt-6">
-          <h3 className="font-semibold">Available gyms</h3>
+          <h3 className="font-semibold">Find a gym</h3>
+          <label htmlFor="gym-search" className="mt-2 block text-sm text-gray-500">
+            Search by gym name
+          </label>
           {available.length === 0 ? (
             <p className="mt-2 text-sm text-gray-500">
               No more gyms to add right now.
             </p>
           ) : (
-            <ul className="mt-3 space-y-3">
-              {available.map((gym) => (
-                <li
-                  key={gym.id}
-                  className="flex items-center justify-between rounded-lg border p-4"
-                >
-                  <div>
-                    <p className="font-semibold">{gym.name}</p>
-                    {gym.address && (
-                      <p className="text-sm text-gray-500">{gym.address}</p>
-                    )}
-                  </div>
+            <div className="mt-2">
+              <input
+                id="gym-search"
+                type="search"
+                value={gymSearch}
+                onChange={(event) => {
+                  setGymSearch(event.target.value)
+                  setSelectedGymId(null)
+                }}
+                onFocus={() => setGymSearchFocused(true)}
+                onBlur={() => setGymSearchFocused(false)}
+                placeholder="Start typing a gym name..."
+                autoComplete="off"
+                className="w-full rounded-lg border p-3"
+              />
+
+              {(gymSearchFocused || gymSearch.trim()) && !selectedGymId && (
+                <ul className="mt-2 max-h-64 overflow-y-auto rounded-lg border bg-white">
+                  {searchResults.map((gym) => (
+                    <li key={gym.id}>
+                      <button
+                        type="button"
+                        onClick={() => selectGym(gym)}
+                        onMouseDown={(event) => event.preventDefault()}
+                        className="w-full px-4 py-3 text-left hover:bg-accent-soft"
+                      >
+                        <p className="font-semibold">{gym.name}</p>
+                        {gym.address && (
+                          <p className="mt-1 text-sm text-gray-500">{gym.address}</p>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                  {searchResults.length === 0 && (
+                    <li className="px-4 py-3 text-sm text-gray-500">
+                      No gyms found.
+                    </li>
+                  )}
+                </ul>
+              )}
+
+              {selectedGymId && (
+                <div className="mt-3 flex items-center justify-between rounded-lg border p-4">
+                  {(() => {
+                    const gym = available.find((item) => item.id === selectedGymId)
+                    return gym ? (
+                      <div>
+                        <p className="font-semibold">{gym.name}</p>
+                        {gym.address && (
+                          <p className="mt-1 text-sm text-gray-500">{gym.address}</p>
+                        )}
+                      </div>
+                    ) : null
+                  })()}
                   <button
-                    onClick={() => addGym(gym.id)}
-                    className="rounded-lg border px-3 py-1.5 text-sm"
+                    type="button"
+                    onClick={() => addGym(selectedGymId)}
+                    className="ml-4 rounded-lg bg-accent px-4 py-2 text-sm text-white hover:bg-accent-hover"
                   >
                     Add
                   </button>
-                </li>
-              ))}
-            </ul>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}

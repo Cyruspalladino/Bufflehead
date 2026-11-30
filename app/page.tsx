@@ -10,7 +10,7 @@ export default function Home() {
       <div className="mt-10 flex justify-center gap-4">
         <Link
           href="/signup"
-          className="rounded-lg bg-black px-6 py-3 text-white"
+          className="rounded-lg bg-accent px-6 py-3 text-white hover:bg-accent-hover"
         >
           Sign up
         </Link>

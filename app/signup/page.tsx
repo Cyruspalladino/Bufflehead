@@ -70,7 +70,7 @@ export default function SignupPage() {
               type="button"
               onClick={() => setRole(r)}
               className={`rounded-lg border p-3 text-sm ${
-                role === r ? 'border-black bg-black text-white' : ''
+                role === r ? 'border-accent bg-accent text-white' : ''
               }`}
             >
               {r === 'member' ? "I'm a member" : 'I manage a gym'}
@@ -83,7 +83,7 @@ export default function SignupPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-black p-3 text-white disabled:opacity-50"
+          className="w-full rounded-lg bg-accent p-3 text-white hover:bg-accent-hover disabled:opacity-50"
         >
           {loading ? 'Creating account...' : 'Sign up'}
         </button>
