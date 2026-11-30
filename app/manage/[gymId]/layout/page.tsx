@@ -7,6 +7,10 @@ import { supabase } from '@/lib/supabase'
 import { unitLabels } from '@/lib/unitLabels'
 import FloorPlan from '@/app/components/FloorPlanLoader'
 import type { FloorItem, FloorWall } from '@/app/components/FloorPlan'
+import {
+  FLOOR_PLAN_DEFAULT_ITEM_HEIGHT,
+  FLOOR_PLAN_DEFAULT_ITEM_WIDTH,
+} from '@/lib/floorPlan'
 
 export default function ManageLayout() {
   const { gymId } = useParams<{ gymId: string }>()
@@ -22,7 +26,9 @@ export default function ManageLayout() {
   const loadItems = useCallback(async () => {
     const { data, error } = await supabase
       .from('equipment')
-      .select('id, name, status, x_position, y_position')
+      .select(
+        'id, name, status, x_position, y_position, layout_width, layout_height',
+      )
       .eq('gym_id', gymId)
       .order('name')
     if (error) return setError(error.message)
@@ -33,6 +39,8 @@ export default function ManageLayout() {
       status: r.status,
       x: r.x_position === null ? null : Number(r.x_position),
       y: r.y_position === null ? null : Number(r.y_position),
+      width: Number(r.layout_width) || FLOOR_PLAN_DEFAULT_ITEM_WIDTH,
+      height: Number(r.layout_height) || FLOOR_PLAN_DEFAULT_ITEM_HEIGHT,
     }))
     const labels = unitLabels(mapped)
     setItems(mapped.map((i) => ({ ...i, name: labels.get(i.id) ?? i.name })))
@@ -85,6 +93,32 @@ export default function ManageLayout() {
       .from('equipment')
       .update({ x_position: x, y_position: y })
       .eq('id', id)
+    if (error) setError(error.message)
+  }
+
+  async function saveSize(
+    id: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) {
+    setError(null)
+    setItems((list) =>
+      list.map((item) =>
+        item.id === id ? { ...item, x, y, width, height } : item,
+      ),
+    )
+    const { error } = await supabase
+      .from('equipment')
+      .update({
+        x_position: x,
+        y_position: y,
+        layout_width: width,
+        layout_height: height,
+      })
+      .eq('id', id)
+      .eq('gym_id', Number(gymId))
     if (error) setError(error.message)
   }
 
@@ -174,6 +208,9 @@ export default function ManageLayout() {
         an endpoint to resize it. Select a wall and press Ctrl/Cmd+C then
         Ctrl/Cmd+V to duplicate it. Pinch to zoom on touchscreens. Press
         Backspace or Delete to remove a selected item from the floor plan.
+        Select equipment and drag a green side handle to resize in that
+        direction.
+        Select equipment and drag its lower-right handle to resize it.
       </p>
 
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
@@ -187,6 +224,7 @@ export default function ManageLayout() {
             selectedId={selectedId}
             onSelect={setSelectedId}
             onMove={savePosition}
+            onResizeItem={saveSize}
             onAddWall={addWall}
             onUpdateWall={updateWall}
             onDeleteWall={deleteWall}

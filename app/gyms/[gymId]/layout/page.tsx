@@ -2,6 +2,10 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { unitLabels } from '@/lib/unitLabels'
 import LayoutViewer from './LayoutViewer'
+import {
+  FLOOR_PLAN_DEFAULT_ITEM_HEIGHT,
+  FLOOR_PLAN_DEFAULT_ITEM_WIDTH,
+} from '@/lib/floorPlan'
 
 export default async function LayoutPage({
   params,
@@ -12,7 +16,9 @@ export default async function LayoutPage({
 
   const { data } = await supabase
     .from('equipment')
-    .select('id, name, status, x_position, y_position')
+    .select(
+      'id, name, status, x_position, y_position, layout_width, layout_height',
+    )
     .eq('gym_id', gymId)
     .order('name')
     .order('id')
@@ -23,6 +29,8 @@ export default async function LayoutPage({
     status: r.status as string,
     x: r.x_position === null ? null : Number(r.x_position),
     y: r.y_position === null ? null : Number(r.y_position),
+    width: Number(r.layout_width) || FLOOR_PLAN_DEFAULT_ITEM_WIDTH,
+    height: Number(r.layout_height) || FLOOR_PLAN_DEFAULT_ITEM_HEIGHT,
   }))
 
   const labels = unitLabels(mapped)

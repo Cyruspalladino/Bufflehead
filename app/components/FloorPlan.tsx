@@ -5,6 +5,8 @@ import { Stage, Layer, Rect, Text, Group, Line, Circle } from 'react-konva'
 import {
   FLOOR_PLAN_FEET_PER_GRID,
   FLOOR_PLAN_GRID,
+  FLOOR_PLAN_DEFAULT_ITEM_HEIGHT,
+  FLOOR_PLAN_DEFAULT_ITEM_WIDTH,
   FLOOR_PLAN_HEIGHT,
   FLOOR_PLAN_WIDTH,
 } from '@/lib/floorPlan'
@@ -12,8 +14,11 @@ import {
 const GRID = FLOOR_PLAN_GRID
 const VIEW_W = 800
 const VIEW_H = 500
-const ITEM_W = 100
-const ITEM_H = 60
+const ITEM_W = FLOOR_PLAN_DEFAULT_ITEM_WIDTH
+const ITEM_H = FLOOR_PLAN_DEFAULT_ITEM_HEIGHT
+const ITEM_MIN_SIZE = FLOOR_PLAN_GRID * 2
+const ITEM_RESIZE_HANDLE_LENGTH = 18
+const ITEM_RESIZE_HANDLE_THICKNESS = 8
 const FEET_PER_GRID = FLOOR_PLAN_FEET_PER_GRID
 const SCALE_BAR_FEET = 10
 const SCALE_BAR_UNITS = (SCALE_BAR_FEET / FEET_PER_GRID) * GRID
@@ -26,6 +31,8 @@ export type FloorItem = {
   status: string
   x: number | null
   y: number | null
+  width: number
+  height: number
 }
 
 export type FloorWall = {
@@ -37,6 +44,14 @@ export type FloorWall = {
 }
 
 type WallCoordinates = Omit<FloorWall, 'id'>
+type ItemResizeEdge = 'top' | 'right' | 'bottom' | 'left'
+type ItemResizeGeometry = {
+  id: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
 const COLORS: Record<string, { fill: string; stroke: string }> = {
   working: { fill: '#bbf7d0', stroke: '#16a34a' },
@@ -49,6 +64,92 @@ const snap = (v: number, max: number) =>
 
 const snapOffset = (value: number, min: number, max: number) =>
   Math.min(Math.max(Math.round(value / GRID) * GRID, min), max)
+
+function resizeItemFromHandle(
+  item: FloorItem,
+  edge: ItemResizeEdge,
+  handleX: number,
+  handleY: number,
+): ItemResizeGeometry {
+  const originX = item.x ?? 0
+  const originY = item.y ?? 0
+  const originalWidth = item.width || ITEM_W
+  const originalHeight = item.height || ITEM_H
+  const handleHalf = ITEM_RESIZE_HANDLE_THICKNESS / 2
+  const right = originX + originalWidth
+  const bottom = originY + originalHeight
+  let x = originX
+  let y = originY
+  let width = originalWidth
+  let height = originalHeight
+
+  if (edge === 'left') {
+    x = Math.min(
+      right - ITEM_MIN_SIZE,
+      Math.max(0, snap(originX + handleX + handleHalf, FLOOR_PLAN_WIDTH)),
+    )
+    width = right - x
+  } else if (edge === 'right') {
+    const newRight = Math.min(
+      FLOOR_PLAN_WIDTH,
+      Math.max(
+        originX + ITEM_MIN_SIZE,
+        snap(originX + handleX + handleHalf, FLOOR_PLAN_WIDTH),
+      ),
+    )
+    width = newRight - originX
+  } else if (edge === 'top') {
+    y = Math.min(
+      bottom - ITEM_MIN_SIZE,
+      Math.max(0, snap(originY + handleY + handleHalf, FLOOR_PLAN_HEIGHT)),
+    )
+    height = bottom - y
+  } else {
+    const newBottom = Math.min(
+      FLOOR_PLAN_HEIGHT,
+      Math.max(
+        originY + ITEM_MIN_SIZE,
+        snap(originY + handleY + handleHalf, FLOOR_PLAN_HEIGHT),
+      ),
+    )
+    height = newBottom - originY
+  }
+
+  return { id: item.id, x, y, width, height }
+}
+
+function resizeHandlePosition(
+  edge: ItemResizeEdge,
+  geometry: ItemResizeGeometry,
+  item: FloorItem,
+) {
+  const offsetX = geometry.x - (item.x ?? 0)
+  const offsetY = geometry.y - (item.y ?? 0)
+  const half = ITEM_RESIZE_HANDLE_THICKNESS / 2
+
+  if (edge === 'left') {
+    return {
+      x: offsetX - half,
+      y: offsetY + geometry.height / 2 - ITEM_RESIZE_HANDLE_LENGTH / 2,
+    }
+  }
+  if (edge === 'right') {
+    return {
+      x: offsetX + geometry.width - half,
+      y: offsetY + geometry.height / 2 - ITEM_RESIZE_HANDLE_LENGTH / 2,
+    }
+  }
+  if (edge === 'top') {
+    return {
+      x: offsetX + geometry.width / 2 - ITEM_RESIZE_HANDLE_LENGTH / 2,
+      y: offsetY - half,
+    }
+  }
+  return {
+    x: offsetX + geometry.width / 2 - ITEM_RESIZE_HANDLE_LENGTH / 2,
+    y: offsetY + geometry.height - half,
+  }
+}
 
 const constrainPan = (
   position: number,
@@ -84,6 +185,7 @@ export default function FloorPlan({
   selectedId,
   onSelect,
   onMove,
+  onResizeItem,
   walls = [],
   onAddWall,
   onUpdateWall,
@@ -98,6 +200,13 @@ export default function FloorPlan({
   selectedId?: number | null
   onSelect?: (id: number | null) => void
   onMove?: (id: number, x: number | null, y: number | null) => void
+  onResizeItem?: (
+    id: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => void
   walls?: FloorWall[]
   onAddWall?: (wall: WallCoordinates) => Promise<FloorWall | null>
   onUpdateWall?: (wall: FloorWall) => void
@@ -127,6 +236,8 @@ export default function FloorPlan({
   const [wallPreview, setWallPreview] = useState<WallCoordinates | null>(null)
   const [wallResizePreview, setWallResizePreview] =
     useState<FloorWall | null>(null)
+  const [itemResizePreview, setItemResizePreview] =
+    useState<ItemResizeGeometry | null>(null)
   const [dropPreview, setDropPreview] = useState<{
     id: number
     x: number
@@ -148,6 +259,21 @@ export default function FloorPlan({
     setSelectedWallId(null)
     onSelect?.(null)
   }, [drawingWall, onSelect])
+
+  useEffect(() => {
+    if (!itemResizePreview) return
+
+    const item = items.find((current) => current.id === itemResizePreview.id)
+    if (
+      item &&
+      item.x === itemResizePreview.x &&
+      item.y === itemResizePreview.y &&
+      item.width === itemResizePreview.width &&
+      item.height === itemResizePreview.height
+    ) {
+      setItemResizePreview(null)
+    }
+  }, [items, itemResizePreview])
 
   function offsetWall(wall: WallCoordinates): WallCoordinates {
     const minX = Math.min(wall.x1, wall.x2)
@@ -272,6 +398,7 @@ export default function FloorPlan({
   const scale = width / VIEW_W
   const placed = items.filter((i) => i.x !== null && i.y !== null)
   const dropPreviewItem = items.find((item) => item.id === dropPreview?.id)
+  const draggedItem = items.find((item) => item.id === draggedItemId)
 
   function getViewportPoint(clientX: number, clientY: number) {
     const element = wrapRef.current
@@ -577,7 +704,14 @@ export default function FloorPlan({
         onMouseDown={(e) => e.currentTarget.focus()}
         onTouchStart={(e) => e.currentTarget.focus()}
         onDragOver={(e) => {
-          if (!editable || !onDropItem || draggedItemId === null) return
+          if (
+            !editable ||
+            !onDropItem ||
+            draggedItemId === null ||
+            !draggedItem
+          ) {
+            return
+          }
           e.preventDefault()
           e.dataTransfer.dropEffect = 'move'
 
@@ -585,8 +719,14 @@ export default function FloorPlan({
           if (!point) return
           const nextPreview = {
             id: draggedItemId,
-            x: snap(point.x - ITEM_W / 2, FLOOR_PLAN_WIDTH - ITEM_W),
-            y: snap(point.y - ITEM_H / 2, FLOOR_PLAN_HEIGHT - ITEM_H),
+            x: snap(
+              point.x - draggedItem.width / 2,
+              FLOOR_PLAN_WIDTH - draggedItem.width,
+            ),
+            y: snap(
+              point.y - draggedItem.height / 2,
+              FLOOR_PLAN_HEIGHT - draggedItem.height,
+            ),
           }
           setDropPreview((current) =>
             current?.id === nextPreview.id &&
@@ -609,7 +749,8 @@ export default function FloorPlan({
           if (
             !editable ||
             !onDropItem ||
-            draggedItemId === null
+            draggedItemId === null ||
+            !draggedItem
           ) {
             return
           }
@@ -620,8 +761,14 @@ export default function FloorPlan({
 
           onDropItem(
             draggedItemId,
-            snap(point.x - ITEM_W / 2, FLOOR_PLAN_WIDTH - ITEM_W),
-            snap(point.y - ITEM_H / 2, FLOOR_PLAN_HEIGHT - ITEM_H),
+            snap(
+              point.x - draggedItem.width / 2,
+              FLOOR_PLAN_WIDTH - draggedItem.width,
+            ),
+            snap(
+              point.y - draggedItem.height / 2,
+              FLOOR_PLAN_HEIGHT - draggedItem.height,
+            ),
           )
           setDropPreview(null)
         }}
@@ -742,6 +889,26 @@ export default function FloorPlan({
               {placed.map((item) => {
                 const c = COLORS[item.status] ?? { fill: '#e5e7eb', stroke: '#6b7280' }
                 const selected = item.id === selectedId
+                const originalWidth = item.width || ITEM_W
+                const originalHeight = item.height || ITEM_H
+                const itemWidth =
+                  itemResizePreview?.id === item.id
+                    ? itemResizePreview.width
+                    : originalWidth
+                const itemHeight =
+                  itemResizePreview?.id === item.id
+                    ? itemResizePreview.height
+                    : originalHeight
+                const itemX =
+                  itemResizePreview?.id === item.id
+                    ? itemResizePreview.x
+                    : item.x!
+                const itemY =
+                  itemResizePreview?.id === item.id
+                    ? itemResizePreview.y
+                    : item.y!
+                const itemOffsetX = itemX - item.x!
+                const itemOffsetY = itemY - item.y!
                 return (
                   <Group
                     key={item.id}
@@ -759,30 +926,151 @@ export default function FloorPlan({
                     }}
                     onDragMove={(e) => {
                       e.target.position({
-                        x: snap(e.target.x(), FLOOR_PLAN_WIDTH - ITEM_W),
-                        y: snap(e.target.y(), FLOOR_PLAN_HEIGHT - ITEM_H),
+                        x: snap(e.target.x(), FLOOR_PLAN_WIDTH - originalWidth),
+                        y: snap(e.target.y(), FLOOR_PLAN_HEIGHT - originalHeight),
                       })
                     }}
                     onDragEnd={(e) => onMove?.(item.id, e.target.x(), e.target.y())}
                   >
                     <Rect
-                      width={ITEM_W}
-                      height={ITEM_H}
+                      x={itemOffsetX}
+                      y={itemOffsetY}
+                      width={itemWidth}
+                      height={itemHeight}
                       fill={c.fill}
                       stroke={selected ? '#2563eb' : c.stroke}
                       strokeWidth={selected ? 3 : 1.5}
                       cornerRadius={6}
                     />
                     <Text
+                      x={itemOffsetX}
+                      y={itemOffsetY}
                       text={item.name}
-                      width={ITEM_W}
-                      height={ITEM_H}
+                      width={itemWidth}
+                      height={itemHeight}
                       align="center"
                       verticalAlign="middle"
                       fontSize={12}
                       fill="#111827"
                       padding={4}
                     />
+                    {editable &&
+                      !drawingWall &&
+                      selected &&
+                      onResizeItem && (
+                        (['top', 'right', 'bottom', 'left'] as const).map(
+                          (edge) => {
+                            const vertical = edge === 'left' || edge === 'right'
+                            const handlePosition = resizeHandlePosition(
+                              edge,
+                              {
+                                id: item.id,
+                                x: itemX,
+                                y: itemY,
+                                width: itemWidth,
+                                height: itemHeight,
+                              },
+                              item,
+                            )
+                            const cursor = vertical
+                              ? 'ew-resize'
+                              : 'ns-resize'
+
+                            return (
+                              <Rect
+                                key={`${edge}-${item.x}-${item.y}-${item.width}-${item.height}`}
+                                {...handlePosition}
+                                width={
+                                  vertical
+                                    ? ITEM_RESIZE_HANDLE_THICKNESS
+                                    : ITEM_RESIZE_HANDLE_LENGTH
+                                }
+                                height={
+                                  vertical
+                                    ? ITEM_RESIZE_HANDLE_LENGTH
+                                    : ITEM_RESIZE_HANDLE_THICKNESS
+                                }
+                                fill="#35a894"
+                                stroke="white"
+                                strokeWidth={2}
+                                cornerRadius={3}
+                                hitStrokeWidth={8}
+                                draggable
+                                onMouseEnter={() =>
+                                  wrapRef.current?.style.setProperty(
+                                    'cursor',
+                                    cursor,
+                                  )
+                                }
+                                onMouseLeave={() =>
+                                  wrapRef.current?.style.removeProperty(
+                                    'cursor',
+                                  )
+                                }
+                                onDragStart={(e) => {
+                                  e.cancelBubble = true
+                                  wrapRef.current?.style.setProperty(
+                                    'cursor',
+                                    cursor,
+                                  )
+                                }}
+                                onDragMove={(e) => {
+                                  e.cancelBubble = true
+                                  const nextGeometry = resizeItemFromHandle(
+                                    item,
+                                    edge,
+                                    e.target.x(),
+                                    e.target.y(),
+                                  )
+                                  e.target.position(
+                                    resizeHandlePosition(
+                                      edge,
+                                      nextGeometry,
+                                      item,
+                                    ),
+                                  )
+                                  setItemResizePreview(nextGeometry)
+                                }}
+                                onDragEnd={(e) => {
+                                  e.cancelBubble = true
+                                  const nextGeometry = resizeItemFromHandle(
+                                    item,
+                                    edge,
+                                    e.target.x(),
+                                    e.target.y(),
+                                  )
+                                  setItemResizePreview(nextGeometry)
+                                  e.target.position(
+                                    resizeHandlePosition(
+                                      edge,
+                                      nextGeometry,
+                                      item,
+                                    ),
+                                  )
+                                  wrapRef.current?.style.setProperty(
+                                    'cursor',
+                                    cursor,
+                                  )
+                                  if (
+                                    nextGeometry.x !== item.x ||
+                                    nextGeometry.y !== item.y ||
+                                    nextGeometry.width !== originalWidth ||
+                                    nextGeometry.height !== originalHeight
+                                  ) {
+                                    onResizeItem(
+                                      item.id,
+                                      nextGeometry.x,
+                                      nextGeometry.y,
+                                      nextGeometry.width,
+                                      nextGeometry.height,
+                                    )
+                                  }
+                                }}
+                              />
+                            )
+                          },
+                        )
+                      )}
                   </Group>
                 )
               })}
@@ -935,8 +1223,8 @@ export default function FloorPlan({
                   listening={false}
                 >
                   <Rect
-                    width={ITEM_W}
-                    height={ITEM_H}
+                    width={dropPreviewItem.width || ITEM_W}
+                    height={dropPreviewItem.height || ITEM_H}
                     fill={
                       COLORS[dropPreviewItem.status]?.fill ?? '#e5e7eb'
                     }
@@ -947,8 +1235,8 @@ export default function FloorPlan({
                   />
                   <Text
                     text={dropPreviewItem.name}
-                    width={ITEM_W}
-                    height={ITEM_H}
+                    width={dropPreviewItem.width || ITEM_W}
+                    height={dropPreviewItem.height || ITEM_H}
                     align="center"
                     verticalAlign="middle"
                     fontSize={12}
