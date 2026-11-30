@@ -88,6 +88,10 @@ export default function FloorPlan({
   onAddWall,
   onUpdateWall,
   onDeleteWall,
+  onDropItem,
+  draggedItemId = null,
+  drawingWall = false,
+  onDrawWallComplete,
 }: {
   items: FloorItem[]
   editable?: boolean
@@ -95,9 +99,13 @@ export default function FloorPlan({
   onSelect?: (id: number | null) => void
   onMove?: (id: number, x: number | null, y: number | null) => void
   walls?: FloorWall[]
-  onAddWall?: (wall: WallCoordinates) => void
+  onAddWall?: (wall: WallCoordinates) => Promise<FloorWall | null>
   onUpdateWall?: (wall: FloorWall) => void
   onDeleteWall?: (id: number) => void
+  onDropItem?: (id: number, x: number, y: number) => void
+  draggedItemId?: number | null
+  drawingWall?: boolean
+  onDrawWallComplete?: () => void
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const panStartRef = useRef<{
@@ -116,16 +124,71 @@ export default function FloorPlan({
   const [width, setWidth] = useState(VIEW_W)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState(() => centeredPan(1))
-  const [tool, setTool] = useState<'move' | 'wall'>('move')
   const [wallPreview, setWallPreview] = useState<WallCoordinates | null>(null)
+  const [wallResizePreview, setWallResizePreview] =
+    useState<FloorWall | null>(null)
+  const [dropPreview, setDropPreview] = useState<{
+    id: number
+    x: number
+    y: number
+  } | null>(null)
   const [selectedWallId, setSelectedWallId] = useState<number | null>(null)
+  const [copiedWall, setCopiedWall] = useState<WallCoordinates | null>(null)
+
+  useEffect(() => {
+    setDropPreview((current) =>
+      draggedItemId !== null && current?.id === draggedItemId
+        ? current
+        : null,
+    )
+  }, [draggedItemId])
+
+  useEffect(() => {
+    if (!drawingWall) return
+    setSelectedWallId(null)
+    onSelect?.(null)
+  }, [drawingWall, onSelect])
+
+  function offsetWall(wall: WallCoordinates): WallCoordinates {
+    const minX = Math.min(wall.x1, wall.x2)
+    const maxX = Math.max(wall.x1, wall.x2)
+    const minY = Math.min(wall.y1, wall.y2)
+    const maxY = Math.max(wall.y1, wall.y2)
+    const offsetX =
+      maxX + GRID <= FLOOR_PLAN_WIDTH
+        ? GRID
+        : minX - GRID >= 0
+          ? -GRID
+          : 0
+    const offsetY =
+      maxY + GRID <= FLOOR_PLAN_HEIGHT
+        ? GRID
+        : minY - GRID >= 0
+          ? -GRID
+          : 0
+
+    return {
+      x1: wall.x1 + offsetX,
+      y1: wall.y1 + offsetY,
+      x2: wall.x2 + offsetX,
+      y2: wall.y2 + offsetY,
+    }
+  }
+
+  async function pasteCopiedWall() {
+    if (!copiedWall || !onAddWall) return
+    const pastedWall = offsetWall(copiedWall)
+    const newWall = await onAddWall(pastedWall)
+    if (!newWall) return
+    setCopiedWall(pastedWall)
+    setSelectedWallId(newWall.id)
+    onSelect?.(null)
+  }
 
   useEffect(() => {
     if (!editable) return
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Backspace' && event.key !== 'Delete') return
-
       const target = event.target
       if (target instanceof HTMLElement) {
         const isTextEntry =
@@ -135,6 +198,33 @@ export default function FloorPlan({
           target !== document.body && !wrapRef.current?.contains(target)
         if (isTextEntry || isOutsideFloorPlan) return
       }
+
+      const key = event.key.toLowerCase()
+      const isShortcut = event.ctrlKey || event.metaKey
+
+      if (isShortcut && key === 'c' && selectedWallId !== null) {
+        const selectedWall = walls.find(
+          (wall) => wall.id === selectedWallId,
+        )
+        if (selectedWall) {
+          event.preventDefault()
+          setCopiedWall({
+            x1: selectedWall.x1,
+            y1: selectedWall.y1,
+            x2: selectedWall.x2,
+            y2: selectedWall.y2,
+          })
+        }
+        return
+      }
+
+      if (isShortcut && key === 'v' && copiedWall && onAddWall) {
+        event.preventDefault()
+        void pasteCopiedWall()
+        return
+      }
+
+      if (key !== 'backspace' && key !== 'delete') return
 
       if (selectedWallId !== null && onDeleteWall) {
         event.preventDefault()
@@ -160,10 +250,13 @@ export default function FloorPlan({
     editable,
     items,
     onDeleteWall,
+    onAddWall,
     onMove,
     onSelect,
     selectedId,
     selectedWallId,
+    walls,
+    copiedWall,
   ])
 
   // Keep the viewport fixed while the larger coordinate space moves behind it.
@@ -178,6 +271,7 @@ export default function FloorPlan({
 
   const scale = width / VIEW_W
   const placed = items.filter((i) => i.x !== null && i.y !== null)
+  const dropPreviewItem = items.find((item) => item.id === dropPreview?.id)
 
   function getViewportPoint(clientX: number, clientY: number) {
     const element = wrapRef.current
@@ -232,8 +326,10 @@ export default function FloorPlan({
       worldY: (viewport.y - pan.y) / zoom,
     }
     panStartRef.current = null
+    const wasDrawingWall = wallStartRef.current !== null
     wallStartRef.current = null
     setWallPreview(null)
+    if (wasDrawingWall) onDrawWallComplete?.()
   }
 
   function movePinchZoom(touches: TouchList) {
@@ -334,7 +430,7 @@ export default function FloorPlan({
         y: snap(point.y, FLOOR_PLAN_HEIGHT),
       }
       if (Math.hypot(end.x - start.x, end.y - start.y) >= GRID) {
-        onAddWall?.({
+        void onAddWall?.({
           x1: start.x,
           y1: start.y,
           x2: end.x,
@@ -344,6 +440,7 @@ export default function FloorPlan({
     }
     wallStartRef.current = null
     setWallPreview(null)
+    if (start) onDrawWallComplete?.()
   }
 
   function movePan(pointerX: number, pointerY: number) {
@@ -420,44 +517,17 @@ export default function FloorPlan({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {editable && (
-            <>
-              <button
-                type="button"
-                aria-pressed={tool === 'move'}
-                onClick={() => setTool('move')}
-                className={`app-button rounded-lg px-3 py-2 text-sm ${
-                  tool === 'move' ? 'ring-2 ring-gray-400' : ''
-                }`}
-              >
-                Move
-              </button>
-              <button
-                type="button"
-                aria-pressed={tool === 'wall'}
-                onClick={() => {
-                  setTool('wall')
-                  setSelectedWallId(null)
-                }}
-                className={`app-button rounded-lg px-3 py-2 text-sm ${
-                  tool === 'wall' ? 'ring-2 ring-gray-400' : ''
-                }`}
-              >
-                Draw wall
-              </button>
-              {selectedWallId !== null && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDeleteWall?.(selectedWallId)
-                    setSelectedWallId(null)
-                  }}
-                  className="app-button rounded-lg px-3 py-2 text-sm"
-                >
-                  Delete wall
-                </button>
-              )}
-            </>
+          {editable && selectedWallId !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                onDeleteWall?.(selectedWallId)
+                setSelectedWallId(null)
+              }}
+              className="app-button rounded-lg px-3 py-2 text-sm"
+            >
+              Delete wall
+            </button>
           )}
           <span className="text-xs text-gray-500">
             {FEET_PER_GRID} ft per grid square
@@ -500,7 +570,61 @@ export default function FloorPlan({
 
       <div
         ref={wrapRef}
+        role="group"
+        aria-label="Floor plan grid"
+        tabIndex={0}
         className="relative w-full touch-none cursor-grab overflow-hidden rounded-lg border active:cursor-grabbing"
+        onMouseDown={(e) => e.currentTarget.focus()}
+        onTouchStart={(e) => e.currentTarget.focus()}
+        onDragOver={(e) => {
+          if (!editable || !onDropItem || draggedItemId === null) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+
+          const point = getWorldPoint(e.clientX, e.clientY)
+          if (!point) return
+          const nextPreview = {
+            id: draggedItemId,
+            x: snap(point.x - ITEM_W / 2, FLOOR_PLAN_WIDTH - ITEM_W),
+            y: snap(point.y - ITEM_H / 2, FLOOR_PLAN_HEIGHT - ITEM_H),
+          }
+          setDropPreview((current) =>
+            current?.id === nextPreview.id &&
+            current.x === nextPreview.x &&
+            current.y === nextPreview.y
+              ? current
+              : nextPreview,
+          )
+        }}
+        onDragLeave={(e) => {
+          if (
+            e.relatedTarget instanceof Node &&
+            e.currentTarget.contains(e.relatedTarget)
+          ) {
+            return
+          }
+          setDropPreview(null)
+        }}
+        onDrop={(e) => {
+          if (
+            !editable ||
+            !onDropItem ||
+            draggedItemId === null
+          ) {
+            return
+          }
+
+          e.preventDefault()
+          const point = getWorldPoint(e.clientX, e.clientY)
+          if (!point) return
+
+          onDropItem(
+            draggedItemId,
+            snap(point.x - ITEM_W / 2, FLOOR_PLAN_WIDTH - ITEM_W),
+            snap(point.y - ITEM_H / 2, FLOOR_PLAN_HEIGHT - ITEM_H),
+          )
+          setDropPreview(null)
+        }}
       >
         <Stage
           width={width}
@@ -530,8 +654,10 @@ export default function FloorPlan({
           }}
           onMouseLeave={() => {
             panStartRef.current = null
+            const wasDrawingWall = wallStartRef.current !== null
             wallStartRef.current = null
             setWallPreview(null)
+            if (wasDrawingWall) onDrawWallComplete?.()
           }}
           onTouchMove={(e) => {
             const touches = e.evt.touches
@@ -595,7 +721,7 @@ export default function FloorPlan({
                 height={FLOOR_PLAN_HEIGHT}
                 fill="#ffffff"
                 onMouseDown={(e) => {
-                  if (editable && tool === 'wall') {
+                  if (editable && drawingWall) {
                     startWall(e.evt.clientX, e.evt.clientY)
                   } else {
                     startPan(e.evt.clientX, e.evt.clientY)
@@ -605,7 +731,7 @@ export default function FloorPlan({
                   if (e.evt.touches.length !== 1) return
                   const touch = e.evt.touches[0]
                   if (!touch) return
-                  if (editable && tool === 'wall') {
+                  if (editable && drawingWall) {
                     startWall(touch.clientX, touch.clientY)
                   } else {
                     startPan(touch.clientX, touch.clientY)
@@ -621,8 +747,8 @@ export default function FloorPlan({
                     key={item.id}
                     x={item.x!}
                     y={item.y!}
-                    draggable={editable && tool === 'move'}
-                    listening={tool === 'move'}
+                    draggable={editable && !drawingWall}
+                    listening={!drawingWall}
                     onClick={() => {
                       setSelectedWallId(null)
                       onSelect?.(item.id)
@@ -661,57 +787,69 @@ export default function FloorPlan({
                 )
               })}
               {walls.map((wall) => (
-                <Group key={wall.id}>
+                <Group
+                  key={wall.id}
+                  draggable={editable && !drawingWall}
+                  onDragStart={() => {
+                    setSelectedWallId(wall.id)
+                    onSelect?.(null)
+                  }}
+                  onDragMove={(e) => {
+                    e.target.position(
+                      snapWallOffset(wall, e.target.x(), e.target.y()),
+                    )
+                  }}
+                  onDragEnd={(e) => {
+                    const offset = snapWallOffset(
+                      wall,
+                      e.target.x(),
+                      e.target.y(),
+                    )
+                    e.target.position({ x: 0, y: 0 })
+                    onUpdateWall?.({
+                      ...wall,
+                      x1: wall.x1 + offset.x,
+                      y1: wall.y1 + offset.y,
+                      x2: wall.x2 + offset.x,
+                      y2: wall.y2 + offset.y,
+                    })
+                  }}
+                >
                   <Line
                     points={[wall.x1, wall.y1, wall.x2, wall.y2]}
                     stroke={wall.id === selectedWallId ? '#904792' : '#1f2937'}
-                    strokeWidth={wall.id === selectedWallId ? 8 : 5}
+                    strokeWidth={wall.id === selectedWallId ? 4 : 2.5}
                     lineCap="round"
                     hitStrokeWidth={20}
-                    listening={editable && tool === 'move'}
-                    draggable={editable && tool === 'move'}
+                    listening={editable && !drawingWall}
                     onClick={() => {
-                      if (editable && tool === 'move') {
+                      if (editable && !drawingWall) {
                         setSelectedWallId(wall.id)
                         onSelect?.(null)
                       }
                     }}
                     onTap={() => {
-                      if (editable && tool === 'move') {
+                      if (editable && !drawingWall) {
                         setSelectedWallId(wall.id)
                         onSelect?.(null)
                       }
                     }}
-                    onDragStart={() => {
-                      setSelectedWallId(wall.id)
-                      onSelect?.(null)
-                    }}
-                    onDragMove={(e) => {
-                      const offset = snapWallOffset(
-                        wall,
-                        e.target.x(),
-                        e.target.y(),
-                      )
-                      e.target.position(offset)
-                    }}
-                    onDragEnd={(e) => {
-                      const offset = snapWallOffset(
-                        wall,
-                        e.target.x(),
-                        e.target.y(),
-                      )
-                      e.target.position({ x: 0, y: 0 })
-                      onUpdateWall?.({
-                        ...wall,
-                        x1: wall.x1 + offset.x,
-                        y1: wall.y1 + offset.y,
-                        x2: wall.x2 + offset.x,
-                        y2: wall.y2 + offset.y,
-                      })
-                    }}
                   />
+                  {wallResizePreview?.id === wall.id && (
+                    <Line
+                      points={[
+                        wallResizePreview.x1,
+                        wallResizePreview.y1,
+                        wallResizePreview.x2,
+                        wallResizePreview.y2,
+                      ]}
+                      stroke="#35a894"
+                      strokeWidth={4}
+                      listening={false}
+                    />
+                  )}
                   {editable &&
-                    tool === 'move' &&
+                    !drawingWall &&
                     selectedWallId === wall.id &&
                     ([['x1', 'y1'], ['x2', 'y2']] as const).map(
                       ([xKey, yKey]) => (
@@ -719,20 +857,39 @@ export default function FloorPlan({
                           key={xKey}
                           x={wall[xKey]}
                           y={wall[yKey]}
-                          radius={9}
+                          radius={5}
                           fill="white"
                           stroke="#904792"
-                          strokeWidth={3}
+                          strokeWidth={2}
+                          hitStrokeWidth={8}
                           draggable
-                          onDragMove={(e) => {
-                            e.target.position({
-                              x: snap(e.target.x(), FLOOR_PLAN_WIDTH),
-                              y: snap(e.target.y(), FLOOR_PLAN_HEIGHT),
-                            })
+                          onDragStart={(e) => {
+                            e.cancelBubble = true
                           }}
-                          onDragEnd={(e) => {
+                          onDragMove={(e) => {
+                            e.cancelBubble = true
                             const x = snap(e.target.x(), FLOOR_PLAN_WIDTH)
                             const y = snap(e.target.y(), FLOOR_PLAN_HEIGHT)
+                            e.target.position({ x, y })
+                            const nextWall = {
+                              ...wall,
+                              [xKey]: x,
+                              [yKey]: y,
+                            }
+                            setWallResizePreview(
+                              Math.hypot(
+                                nextWall.x2 - nextWall.x1,
+                                nextWall.y2 - nextWall.y1,
+                              ) >= GRID
+                                ? nextWall
+                                : null,
+                            )
+                          }}
+                          onDragEnd={(e) => {
+                            e.cancelBubble = true
+                            const x = snap(e.target.x(), FLOOR_PLAN_WIDTH)
+                            const y = snap(e.target.y(), FLOOR_PLAN_HEIGHT)
+                            setWallResizePreview(null)
                             e.target.position({
                               x: wall[xKey],
                               y: wall[yKey],
@@ -765,10 +922,40 @@ export default function FloorPlan({
                     wallPreview.y2,
                   ]}
                   stroke="#904792"
-                  strokeWidth={5}
+                  strokeWidth={2.5}
                   dash={[12, 8]}
                   listening={false}
                 />
+              )}
+              {dropPreview && dropPreviewItem && (
+                <Group
+                  x={dropPreview.x}
+                  y={dropPreview.y}
+                  opacity={0.65}
+                  listening={false}
+                >
+                  <Rect
+                    width={ITEM_W}
+                    height={ITEM_H}
+                    fill={
+                      COLORS[dropPreviewItem.status]?.fill ?? '#e5e7eb'
+                    }
+                    stroke="#35a894"
+                    strokeWidth={2}
+                    dash={[8, 6]}
+                    cornerRadius={6}
+                  />
+                  <Text
+                    text={dropPreviewItem.name}
+                    width={ITEM_W}
+                    height={ITEM_H}
+                    align="center"
+                    verticalAlign="middle"
+                    fontSize={12}
+                    fill="#111827"
+                    padding={4}
+                  />
+                </Group>
               )}
             </Group>
           </Layer>

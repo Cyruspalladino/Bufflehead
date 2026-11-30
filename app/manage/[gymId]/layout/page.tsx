@@ -7,7 +7,6 @@ import { supabase } from '@/lib/supabase'
 import { unitLabels } from '@/lib/unitLabels'
 import FloorPlan from '@/app/components/FloorPlanLoader'
 import type { FloorItem, FloorWall } from '@/app/components/FloorPlan'
-import { FLOOR_PLAN_HEIGHT, FLOOR_PLAN_WIDTH } from '@/lib/floorPlan'
 
 export default function ManageLayout() {
   const { gymId } = useParams<{ gymId: string }>()
@@ -16,6 +15,8 @@ export default function ManageLayout() {
   const [items, setItems] = useState<FloorItem[]>([])
   const [walls, setWalls] = useState<FloorWall[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [draggedItemId, setDraggedItemId] = useState<number | null>(null)
+  const [drawingWall, setDrawingWall] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const loadItems = useCallback(async () => {
@@ -87,25 +88,29 @@ export default function ManageLayout() {
     if (error) setError(error.message)
   }
 
-  async function addWall(wall: Omit<FloorWall, 'id'>) {
+  async function addWall(
+    wall: Omit<FloorWall, 'id'>,
+  ): Promise<FloorWall | null> {
     setError(null)
     const { data, error } = await supabase
       .from('gym_walls')
       .insert({ gym_id: Number(gymId), ...wall })
       .select('id, x1, y1, x2, y2')
       .single()
-    if (error) return setError(error.message)
+    if (error) {
+      setError(error.message)
+      return null
+    }
 
-    setWalls((current) => [
-      ...current,
-      {
-        id: Number(data.id),
-        x1: Number(data.x1),
-        y1: Number(data.y1),
-        x2: Number(data.x2),
-        y2: Number(data.y2),
-      },
-    ])
+    const newWall = {
+      id: Number(data.id),
+      x1: Number(data.x1),
+      y1: Number(data.y1),
+      x2: Number(data.x2),
+      y2: Number(data.y2),
+    }
+    setWalls((current) => [...current, newWall])
+    return newWall
   }
 
   async function deleteWall(id: number) {
@@ -149,92 +154,125 @@ export default function ManageLayout() {
     )
   }
 
-  function freeSpot() {
-    for (let y = 20; y <= FLOOR_PLAN_HEIGHT - 60; y += 80) {
-      for (let x = 20; x <= FLOOR_PLAN_WIDTH - 100; x += 120) {
-        const taken = items.some(
-          (i) =>
-            i.x !== null &&
-            i.y !== null &&
-            Math.abs(i.x - x) < 100 &&
-            Math.abs(i.y - y) < 60
-        )
-        if (!taken) return { x, y }
-      }
-    }
-    return { x: 20, y: 20 }
+  function dropEquipment(id: number, x: number, y: number) {
+    setSelectedId(id)
+    savePosition(id, x, y)
   }
 
   if (!gymName) return <p className="p-6">Loading...</p>
 
   return (
-    <main className="mx-auto w-full max-w-4xl p-6">
+    <main className="mx-auto w-full max-w-7xl px-6 pt-6 pb-24">
       <Link href={`/manage/${gymId}`} className="text-sm text-gray-500 underline">
         ← Back to dashboard
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{gymName}: Floor plan</h1>
       <p className="mb-4 mt-1 text-sm text-gray-500">
-        Use Move to position equipment or Draw wall to add walls. Zoom in and
-        drag the empty grid to move around. Equipment and walls snap to the grid
-        and save automatically. Drag a wall to move it, or drag an endpoint to
-        resize it. Pinch to zoom on touchscreens. Select an item or wall and
-        press Backspace or Delete to remove it from the floor plan.
+        Drag equipment from the menu onto the grid. Use the Draw wall button
+        above the menu to add one wall at a time. Drag the empty grid to move
+        around; walls and equipment snap to the grid. Drag a wall to move it or
+        an endpoint to resize it. Select a wall and press Ctrl/Cmd+C then
+        Ctrl/Cmd+V to duplicate it. Pinch to zoom on touchscreens. Press
+        Backspace or Delete to remove a selected item from the floor plan.
       </p>
 
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
-      <FloorPlan
-        items={items}
-        walls={walls}
-        editable
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onMove={savePosition}
-        onAddWall={addWall}
-        onUpdateWall={updateWall}
-        onDeleteWall={deleteWall}
-      />
+      <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section className="min-w-0">
+          <FloorPlan
+            items={items}
+            walls={walls}
+            editable
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onMove={savePosition}
+            onAddWall={addWall}
+            onUpdateWall={updateWall}
+            onDeleteWall={deleteWall}
+            onDropItem={dropEquipment}
+            draggedItemId={draggedItemId}
+            drawingWall={drawingWall}
+            onDrawWallComplete={() => setDrawingWall(false)}
+          />
+        </section>
 
-      <h2 className="mt-8 text-lg font-semibold">Equipment</h2>
-      <ul className="mt-3 space-y-2">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className="flex items-center justify-between rounded-lg border p-3"
+        <div className="lg:mt-11">
+          <button
+            type="button"
+            aria-pressed={drawingWall}
+            onClick={() => setDrawingWall((current) => !current)}
+            className={`app-button w-full rounded-lg px-4 py-2 font-medium ${
+              drawingWall ? 'ring-2 ring-[#35a894]' : ''
+            }`}
           >
-            <div>
-              <p className="font-medium">{item.name}</p>
-              <p className="text-xs text-gray-500">
-                {item.x === null ? 'Not on the floor plan' : 'On the floor plan'}
-              </p>
-            </div>
-            {item.x === null ? (
-              <button
-                onClick={() => {
-                  const spot = freeSpot()
-                  savePosition(item.id, spot.x, spot.y)
-                  setSelectedId(item.id)
-                }}
-                className="app-button rounded-lg px-3 py-1.5 text-sm"
-              >
-                Place on floor
-              </button>
-            ) : (
-              <button
-                onClick={() => savePosition(item.id, null, null)}
-                className="app-button rounded-lg px-3 py-1.5 text-sm"
-              >
-                Remove from floor
-              </button>
-            )}
-          </li>
-        ))}
-        {items.length === 0 && (
-          <p className="text-gray-500">
-            No equipment yet. Add some under Manage equipment first.
-          </p>
-        )}
-      </ul>
+            {drawingWall ? 'Cancel drawing' : 'Draw wall'}
+          </button>
+          <aside className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-neutral-900 p-4 text-white shadow-lg shadow-[#35a894]/10">
+            <h2 className="text-lg font-semibold">Equipment</h2>
+            <div
+              aria-hidden="true"
+              className="mt-2 h-0.5 w-14 rounded-full bg-gradient-to-r from-[#35a894] to-[#904792]"
+            />
+            <p className="mt-2 text-xs text-white/60">
+              Drag an item onto the grid to place it.
+            </p>
+            <ul className="mt-3 max-h-[70vh] space-y-2 overflow-y-auto pr-1">
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  draggable={item.x === null}
+                  onDragStart={(e) => {
+                    if (item.x !== null) return
+                    setDraggedItemId(item.id)
+                    e.dataTransfer.effectAllowed = 'move'
+                    e.dataTransfer.setData(
+                      'application/x-bufflehead-equipment-id',
+                      String(item.id),
+                    )
+                    const dragImage = document.createElement('canvas')
+                    dragImage.width = 1
+                    dragImage.height = 1
+                    dragImage.style.position = 'fixed'
+                    dragImage.style.top = '0'
+                    dragImage.style.left = '0'
+                    dragImage.style.opacity = '0'
+                    document.body.appendChild(dragImage)
+                    e.dataTransfer.setDragImage(dragImage, 0, 0)
+                    window.setTimeout(() => dragImage.remove(), 0)
+                  }}
+                  onDragEnd={() => setDraggedItemId(null)}
+                  className={`flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-neutral-800/70 p-3 transition-colors hover:border-[#35a894]/40 hover:bg-white/5 ${
+                    item.x === null ? 'cursor-grab active:cursor-grabbing' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{item.name}</p>
+                    <p className="text-xs text-white/55">
+                      {item.x === null
+                        ? 'Not on the floor plan'
+                        : 'On the floor plan'}
+                    </p>
+                  </div>
+                  {item.x !== null && (
+                    <button
+                      onClick={() => savePosition(item.id, null, null)}
+                      className="app-button shrink-0 rounded-lg px-3 py-1.5 text-sm"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </li>
+              ))}
+              {items.length === 0 && (
+                <li className="text-sm text-white/60">
+                  No equipment yet. Add some under Manage equipment first.
+                </li>
+              )}
+            </ul>
+          </aside>
+        </div>
+      </div>
     </main>
   )
 }
