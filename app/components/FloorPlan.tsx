@@ -63,6 +63,21 @@ const constrainPan = (
   return Math.min(0, Math.max(viewportSize - scaledWorldSize, position))
 }
 
+const centeredPan = (zoom: number) => ({
+  x: constrainPan(
+    (VIEW_W - FLOOR_PLAN_WIDTH * zoom) / 2,
+    VIEW_W,
+    FLOOR_PLAN_WIDTH,
+    zoom,
+  ),
+  y: constrainPan(
+    (VIEW_H - FLOOR_PLAN_HEIGHT * zoom) / 2,
+    VIEW_H,
+    FLOOR_PLAN_HEIGHT,
+    zoom,
+  ),
+})
+
 export default function FloorPlan({
   items,
   editable = false,
@@ -78,7 +93,7 @@ export default function FloorPlan({
   editable?: boolean
   selectedId?: number | null
   onSelect?: (id: number | null) => void
-  onMove?: (id: number, x: number, y: number) => void
+  onMove?: (id: number, x: number | null, y: number | null) => void
   walls?: FloorWall[]
   onAddWall?: (wall: WallCoordinates) => void
   onUpdateWall?: (wall: FloorWall) => void
@@ -100,10 +115,56 @@ export default function FloorPlan({
   } | null>(null)
   const [width, setWidth] = useState(VIEW_W)
   const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [pan, setPan] = useState(() => centeredPan(1))
   const [tool, setTool] = useState<'move' | 'wall'>('move')
   const [wallPreview, setWallPreview] = useState<WallCoordinates | null>(null)
   const [selectedWallId, setSelectedWallId] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!editable) return
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Backspace' && event.key !== 'Delete') return
+
+      const target = event.target
+      if (target instanceof HTMLElement) {
+        const isTextEntry =
+          target.isContentEditable ||
+          target.closest('input, textarea, select, [contenteditable="true"]')
+        const isOutsideFloorPlan =
+          target !== document.body && !wrapRef.current?.contains(target)
+        if (isTextEntry || isOutsideFloorPlan) return
+      }
+
+      if (selectedWallId !== null && onDeleteWall) {
+        event.preventDefault()
+        onDeleteWall(selectedWallId)
+        setSelectedWallId(null)
+        return
+      }
+
+      const selectedItem = items.find(
+        (item) =>
+          item.id === selectedId && item.x !== null && item.y !== null,
+      )
+      if (selectedItem && onMove) {
+        event.preventDefault()
+        onMove(selectedItem.id, null, null)
+        onSelect?.(null)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [
+    editable,
+    items,
+    onDeleteWall,
+    onMove,
+    onSelect,
+    selectedId,
+    selectedWallId,
+  ])
 
   // Keep the viewport fixed while the larger coordinate space moves behind it.
   useEffect(() => {
@@ -305,26 +366,30 @@ export default function FloorPlan({
     })
   }
 
-  function changeZoom(nextZoom: number) {
+  function zoomAt(nextZoom: number, focusX: number, focusY: number) {
     const boundedZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom))
-    const focusX = (VIEW_W / 2 - pan.x) / zoom
-    const focusY = (VIEW_H / 2 - pan.y) / zoom
+    const worldX = (focusX - pan.x) / zoom
+    const worldY = (focusY - pan.y) / zoom
 
     setZoom(boundedZoom)
     setPan({
       x: constrainPan(
-        VIEW_W / 2 - focusX * boundedZoom,
+        focusX - worldX * boundedZoom,
         VIEW_W,
         FLOOR_PLAN_WIDTH,
         boundedZoom,
       ),
       y: constrainPan(
-        VIEW_H / 2 - focusY * boundedZoom,
+        focusY - worldY * boundedZoom,
         VIEW_H,
         FLOOR_PLAN_HEIGHT,
         boundedZoom,
       ),
     })
+  }
+
+  function changeZoom(nextZoom: number) {
+    zoomAt(nextZoom, VIEW_W / 2, VIEW_H / 2)
   }
 
   const gridLines = []
@@ -424,7 +489,7 @@ export default function FloorPlan({
             type="button"
             onClick={() => {
               setZoom(1)
-              setPan({ x: 0, y: 0 })
+              setPan(centeredPan(1))
             }}
             className="app-button rounded-lg px-3 py-2 text-sm"
           >
@@ -442,6 +507,14 @@ export default function FloorPlan({
           height={VIEW_H * scale}
           scaleX={scale}
           scaleY={scale}
+          onWheel={(e) => {
+            if (!e.evt.ctrlKey) return
+            const point = getViewportPoint(e.evt.clientX, e.evt.clientY)
+            if (!point) return
+
+            e.evt.preventDefault()
+            zoomAt(zoom * Math.exp(-e.evt.deltaY * 0.002), point.x, point.y)
+          }}
           onMouseMove={(e) => {
             if (wallStartRef.current) {
               moveWall(e.evt.clientX, e.evt.clientY)

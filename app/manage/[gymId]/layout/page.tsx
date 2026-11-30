@@ -177,7 +177,8 @@ export default function ManageLayout() {
         Use Move to position equipment or Draw wall to add walls. Zoom in and
         drag the empty grid to move around. Equipment and walls snap to the grid
         and save automatically. Drag a wall to move it, or drag an endpoint to
-        resize it. Pinch to zoom on touchscreens.
+        resize it. Pinch to zoom on touchscreens. Select an item or wall and
+        press Backspace or Delete to remove it from the floor plan.
       </p>
 
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}

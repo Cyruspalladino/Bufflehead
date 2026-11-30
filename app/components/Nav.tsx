@@ -66,10 +66,10 @@ export default function Nav() {
           Bufflehead
         </Link>
 
-        <div className="flex items-center gap-3 text-sm text-white sm:gap-5 sm:text-base">
+        <div className="flex items-center gap-4 text-sm text-white sm:gap-8 sm:text-base">
           <Link
             href="/about"
-            className="text-white/75 transition-colors hover:text-white"
+            className="text-white/75 transition-colors hover:text-white hover:underline"
           >
             About
           </Link>
@@ -79,7 +79,7 @@ export default function Nav() {
               {loggedIn && role === 'member' && (
                 <Link
                   href="/home"
-                  className="text-white/75 transition-colors hover:text-white"
+                  className="text-white/75 transition-colors hover:text-white hover:underline"
                 >
                   My gyms
                 </Link>
@@ -87,7 +87,7 @@ export default function Nav() {
               {loggedIn && role === 'manager' && (
                 <Link
                   href="/manage"
-                  className="text-white/75 transition-colors hover:text-white"
+                  className="text-white/75 transition-colors hover:text-white hover:underline"
                 >
                   Dashboard
                 </Link>
@@ -96,7 +96,7 @@ export default function Nav() {
               {loggedIn ? (
                 <button
                   onClick={logout}
-                  className="app-button rounded-lg px-3 py-1.5"
+                  className="app-button rounded-lg px-3 py-1.5 hover:underline"
                 >
                   Log out
                 </button>
@@ -104,13 +104,13 @@ export default function Nav() {
                 <>
                   <Link
                     href="/login"
-                    className="text-white/75 transition-colors hover:text-white"
+                    className="text-white/75 transition-colors hover:text-white hover:underline"
                   >
                     Log in
                   </Link>
                   <Link
                     href="/signup"
-                    className="app-button rounded-lg px-3 py-1.5"
+                    className="app-button rounded-lg px-3 py-1.5 hover:underline"
                   >
                     Sign up
                   </Link>
