@@ -57,11 +57,11 @@ export default function ManagerHome() {
             <li key={gym.id}>
               <Link
                 href={`/manage/${gym.id}`}
-                className="block rounded-lg border p-4 hover:bg-gray-50 hover:text-black"
+                className="app-button block rounded-lg p-4"
               >
                 <p className="font-semibold">{gym.name}</p>
                 {gym.address && (
-                  <p className="text-sm text-gray-500">{gym.address}</p>
+                  <p className="text-sm text-white/75">{gym.address}</p>
                 )}
               </Link>
             </li>

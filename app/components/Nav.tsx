@@ -47,57 +47,78 @@ export default function Nav() {
   const homeHref = !loggedIn ? '/' : role === 'manager' ? '/manage' : '/home'
 
   return (
-    <nav className="flex items-center justify-between border-b px-6 py-4">
-      <Link
-        href={homeHref}
-        className="flex items-end gap-2 text-[clamp(1.25rem,2.5vw,2rem)] font-bold text-white"
-      >
-<Image
-      src="/logo.png"
-      alt=""
-      width={64}
-      height={64}
-      className="size-16 shrink-0 object-contain"
-    />        Bufflehead
-      </Link>
-
-      <div className="flex items-center gap-5 text-base">
-        <Link href="/about" className="hover:underline">
-          About
+    <nav
+      aria-label="Main navigation"
+      className="relative z-30 border-b border-white/10 bg-neutral-950 px-4 py-4 shadow-sm sm:px-6"
+    >
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+        <Link
+          href={homeHref}
+          className="flex items-end gap-2 whitespace-nowrap text-[clamp(1.1rem,2.5vw,2rem)] font-bold text-white"
+        >
+          <Image
+            src="/logo.png"
+            alt=""
+            width={64}
+            height={64}
+            className="size-12 shrink-0 object-contain sm:size-16"
+          />
+          Bufflehead
         </Link>
 
-        {loaded && (
-          <>
-          {loggedIn && role === 'member' && (
-            <Link href="/home" className="hover:underline">
-              My gyms
-            </Link>
-          )}
-          {loggedIn && role === 'manager' && (
-            <Link href="/manage" className="hover:underline">
-              Dashboard
-            </Link>
-          )}
+        <div className="flex items-center gap-3 text-sm text-white sm:gap-5 sm:text-base">
+          <Link
+            href="/about"
+            className="text-white/75 transition-colors hover:text-white"
+          >
+            About
+          </Link>
 
-          {loggedIn ? (
-            <button onClick={logout} className="app-button rounded-lg px-3 py-1.5">
-              Log out
-            </button>
-          ) : (
+          {loaded && (
             <>
-              <Link href="/login" className="hover:underline">
-                Log in
-              </Link>
-              <Link
-                href="/signup"
-                className="app-button rounded-lg px-3 py-1.5"
-              >
-                Sign up
-              </Link>
+              {loggedIn && role === 'member' && (
+                <Link
+                  href="/home"
+                  className="text-white/75 transition-colors hover:text-white"
+                >
+                  My gyms
+                </Link>
+              )}
+              {loggedIn && role === 'manager' && (
+                <Link
+                  href="/manage"
+                  className="text-white/75 transition-colors hover:text-white"
+                >
+                  Dashboard
+                </Link>
+              )}
+
+              {loggedIn ? (
+                <button
+                  onClick={logout}
+                  className="app-button rounded-lg px-3 py-1.5"
+                >
+                  Log out
+                </button>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="text-white/75 transition-colors hover:text-white"
+                  >
+                    Log in
+                  </Link>
+                  <Link
+                    href="/signup"
+                    className="app-button rounded-lg px-3 py-1.5"
+                  >
+                    Sign up
+                  </Link>
+                </>
+              )}
             </>
           )}
-          </>
-        )}
+        </div>
       </div>
     </nav>
   )

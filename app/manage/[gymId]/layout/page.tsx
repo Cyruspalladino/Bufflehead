@@ -6,13 +6,15 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { unitLabels } from '@/lib/unitLabels'
 import FloorPlan from '@/app/components/FloorPlanLoader'
-import type { FloorItem } from '@/app/components/FloorPlan'
+import type { FloorItem, FloorWall } from '@/app/components/FloorPlan'
+import { FLOOR_PLAN_HEIGHT, FLOOR_PLAN_WIDTH } from '@/lib/floorPlan'
 
 export default function ManageLayout() {
   const { gymId } = useParams<{ gymId: string }>()
   const router = useRouter()
   const [gymName, setGymName] = useState<string | null>(null)
   const [items, setItems] = useState<FloorItem[]>([])
+  const [walls, setWalls] = useState<FloorWall[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,6 +37,25 @@ export default function ManageLayout() {
     setItems(mapped.map((i) => ({ ...i, name: labels.get(i.id) ?? i.name })))
   }, [gymId])
 
+  const loadWalls = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('gym_walls')
+      .select('id, x1, y1, x2, y2')
+      .eq('gym_id', gymId)
+      .order('id')
+    if (error) return setError(error.message)
+
+    setWalls(
+      (data ?? []).map((wall) => ({
+        id: Number(wall.id),
+        x1: Number(wall.x1),
+        y1: Number(wall.y1),
+        x2: Number(wall.x2),
+        y2: Number(wall.y2),
+      })),
+    )
+  }, [gymId])
+
   useEffect(() => {
     async function load() {
       const {
@@ -51,9 +72,10 @@ export default function ManageLayout() {
 
       setGymName(gym.name)
       loadItems()
+      loadWalls()
     }
     load()
-  }, [gymId, router, loadItems])
+  }, [gymId, router, loadItems, loadWalls])
 
   async function savePosition(id: number, x: number | null, y: number | null) {
     setError(null)
@@ -65,10 +87,71 @@ export default function ManageLayout() {
     if (error) setError(error.message)
   }
 
-  // First open slot on the grid (canvas is 800x500, items are 100x60)
+  async function addWall(wall: Omit<FloorWall, 'id'>) {
+    setError(null)
+    const { data, error } = await supabase
+      .from('gym_walls')
+      .insert({ gym_id: Number(gymId), ...wall })
+      .select('id, x1, y1, x2, y2')
+      .single()
+    if (error) return setError(error.message)
+
+    setWalls((current) => [
+      ...current,
+      {
+        id: Number(data.id),
+        x1: Number(data.x1),
+        y1: Number(data.y1),
+        x2: Number(data.x2),
+        y2: Number(data.y2),
+      },
+    ])
+  }
+
+  async function deleteWall(id: number) {
+    setError(null)
+    const { error } = await supabase
+      .from('gym_walls')
+      .delete()
+      .eq('id', id)
+      .eq('gym_id', Number(gymId))
+    if (error) return setError(error.message)
+    setWalls((current) => current.filter((wall) => wall.id !== id))
+  }
+
+  async function updateWall(wall: FloorWall) {
+    setError(null)
+    const { data, error } = await supabase
+      .from('gym_walls')
+      .update({
+        x1: wall.x1,
+        y1: wall.y1,
+        x2: wall.x2,
+        y2: wall.y2,
+      })
+      .eq('id', wall.id)
+      .eq('gym_id', Number(gymId))
+      .select('id, x1, y1, x2, y2')
+      .single()
+    if (error) return setError(error.message)
+
+    const updatedWall = {
+      id: Number(data.id),
+      x1: Number(data.x1),
+      y1: Number(data.y1),
+      x2: Number(data.x2),
+      y2: Number(data.y2),
+    }
+    setWalls((current) =>
+      current.map((currentWall) =>
+        currentWall.id === wall.id ? updatedWall : currentWall,
+      ),
+    )
+  }
+
   function freeSpot() {
-    for (let y = 20; y <= 440; y += 80) {
-      for (let x = 20; x <= 700; x += 120) {
+    for (let y = 20; y <= FLOOR_PLAN_HEIGHT - 60; y += 80) {
+      for (let x = 20; x <= FLOOR_PLAN_WIDTH - 100; x += 120) {
         const taken = items.some(
           (i) =>
             i.x !== null &&
@@ -91,18 +174,24 @@ export default function ManageLayout() {
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{gymName}: Floor plan</h1>
       <p className="mb-4 mt-1 text-sm text-gray-500">
-        Drag equipment to position it. Items snap to the grid and save
-        automatically.
+        Use Move to position equipment or Draw wall to add walls. Zoom in and
+        drag the empty grid to move around. Equipment and walls snap to the grid
+        and save automatically. Drag a wall to move it, or drag an endpoint to
+        resize it. Pinch to zoom on touchscreens.
       </p>
 
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
       <FloorPlan
         items={items}
+        walls={walls}
         editable
         selectedId={selectedId}
         onSelect={setSelectedId}
         onMove={savePosition}
+        onAddWall={addWall}
+        onUpdateWall={updateWall}
+        onDeleteWall={deleteWall}
       />
 
       <h2 className="mt-8 text-lg font-semibold">Equipment</h2>

@@ -1,13 +1,24 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Stage, Layer, Rect, Text, Group, Line } from 'react-konva'
+import { Stage, Layer, Rect, Text, Group, Line, Circle } from 'react-konva'
+import {
+  FLOOR_PLAN_FEET_PER_GRID,
+  FLOOR_PLAN_GRID,
+  FLOOR_PLAN_HEIGHT,
+  FLOOR_PLAN_WIDTH,
+} from '@/lib/floorPlan'
 
-const GRID = 20
-const CANVAS_W = 800
-const CANVAS_H = 500
+const GRID = FLOOR_PLAN_GRID
+const VIEW_W = 800
+const VIEW_H = 500
 const ITEM_W = 100
 const ITEM_H = 60
+const FEET_PER_GRID = FLOOR_PLAN_FEET_PER_GRID
+const SCALE_BAR_FEET = 10
+const SCALE_BAR_UNITS = (SCALE_BAR_FEET / FEET_PER_GRID) * GRID
+const MIN_ZOOM = 0.3
+const MAX_ZOOM = 2.5
 
 export type FloorItem = {
   id: number
@@ -16,6 +27,16 @@ export type FloorItem = {
   x: number | null
   y: number | null
 }
+
+export type FloorWall = {
+  id: number
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+type WallCoordinates = Omit<FloorWall, 'id'>
 
 const COLORS: Record<string, { fill: string; stroke: string }> = {
   working: { fill: '#bbf7d0', stroke: '#16a34a' },
@@ -26,23 +47,65 @@ const COLORS: Record<string, { fill: string; stroke: string }> = {
 const snap = (v: number, max: number) =>
   Math.min(Math.max(Math.round(v / GRID) * GRID, 0), max)
 
+const snapOffset = (value: number, min: number, max: number) =>
+  Math.min(Math.max(Math.round(value / GRID) * GRID, min), max)
+
+const constrainPan = (
+  position: number,
+  viewportSize: number,
+  worldSize: number,
+  zoom: number,
+) => {
+  const scaledWorldSize = worldSize * zoom
+  if (scaledWorldSize <= viewportSize) {
+    return (viewportSize - scaledWorldSize) / 2
+  }
+  return Math.min(0, Math.max(viewportSize - scaledWorldSize, position))
+}
+
 export default function FloorPlan({
   items,
   editable = false,
   selectedId,
   onSelect,
   onMove,
+  walls = [],
+  onAddWall,
+  onUpdateWall,
+  onDeleteWall,
 }: {
   items: FloorItem[]
   editable?: boolean
   selectedId?: number | null
   onSelect?: (id: number | null) => void
   onMove?: (id: number, x: number, y: number) => void
+  walls?: FloorWall[]
+  onAddWall?: (wall: WallCoordinates) => void
+  onUpdateWall?: (wall: FloorWall) => void
+  onDeleteWall?: (id: number) => void
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(CANVAS_W)
+  const panStartRef = useRef<{
+    pointerX: number
+    pointerY: number
+    x: number
+    y: number
+  } | null>(null)
+  const wallStartRef = useRef<{ x: number; y: number } | null>(null)
+  const pinchStartRef = useRef<{
+    distance: number
+    zoom: number
+    worldX: number
+    worldY: number
+  } | null>(null)
+  const [width, setWidth] = useState(VIEW_W)
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [tool, setTool] = useState<'move' | 'wall'>('move')
+  const [wallPreview, setWallPreview] = useState<WallCoordinates | null>(null)
+  const [selectedWallId, setSelectedWallId] = useState<number | null>(null)
 
-  // Scale the 800x500 canvas to fit whatever width the page gives it
+  // Keep the viewport fixed while the larger coordinate space moves behind it.
   useEffect(() => {
     const el = wrapRef.current
     if (!el) return
@@ -52,83 +115,605 @@ export default function FloorPlan({
     return () => ro.disconnect()
   }, [])
 
-  const scale = width / CANVAS_W
+  const scale = width / VIEW_W
   const placed = items.filter((i) => i.x !== null && i.y !== null)
 
+  function getViewportPoint(clientX: number, clientY: number) {
+    const element = wrapRef.current
+    if (!element) return null
+
+    const bounds = element.getBoundingClientRect()
+    return {
+      x: (clientX - bounds.left - element.clientLeft) / scale,
+      y: (clientY - bounds.top - element.clientTop) / scale,
+    }
+  }
+
+  function getWorldPoint(clientX: number, clientY: number) {
+    const viewport = getViewportPoint(clientX, clientY)
+    if (!viewport) return null
+
+    return {
+      x: Math.min(
+        FLOOR_PLAN_WIDTH,
+        Math.max(0, (viewport.x - pan.x) / zoom),
+      ),
+      y: Math.min(
+        FLOOR_PLAN_HEIGHT,
+        Math.max(0, (viewport.y - pan.y) / zoom),
+      ),
+    }
+  }
+
+  function getTouchCenter(touches: TouchList) {
+    if (touches.length < 2) return null
+    const first = touches[0]
+    const second = touches[1]
+    return {
+      x: (first.clientX + second.clientX) / 2,
+      y: (first.clientY + second.clientY) / 2,
+      distance: Math.hypot(
+        second.clientX - first.clientX,
+        second.clientY - first.clientY,
+      ),
+    }
+  }
+
+  function startPinchZoom(touches: TouchList) {
+    const center = getTouchCenter(touches)
+    const viewport = center && getViewportPoint(center.x, center.y)
+    if (!center || !viewport) return
+
+    pinchStartRef.current = {
+      distance: Math.max(center.distance, 1),
+      zoom,
+      worldX: (viewport.x - pan.x) / zoom,
+      worldY: (viewport.y - pan.y) / zoom,
+    }
+    panStartRef.current = null
+    wallStartRef.current = null
+    setWallPreview(null)
+  }
+
+  function movePinchZoom(touches: TouchList) {
+    const center = getTouchCenter(touches)
+    if (!center) return
+    if (!pinchStartRef.current) {
+      startPinchZoom(touches)
+      return
+    }
+
+    const viewport = getViewportPoint(center.x, center.y)
+    if (!viewport) return
+
+    const pinch = pinchStartRef.current
+    const nextZoom = Math.min(
+      MAX_ZOOM,
+      Math.max(MIN_ZOOM, pinch.zoom * (center.distance / pinch.distance)),
+    )
+    setZoom(nextZoom)
+    setPan({
+      x: constrainPan(
+        viewport.x - pinch.worldX * nextZoom,
+        VIEW_W,
+        FLOOR_PLAN_WIDTH,
+        nextZoom,
+      ),
+      y: constrainPan(
+        viewport.y - pinch.worldY * nextZoom,
+        VIEW_H,
+        FLOOR_PLAN_HEIGHT,
+        nextZoom,
+      ),
+    })
+  }
+
+  function wallMoveBounds(wall: FloorWall) {
+    return {
+      minX: Math.max(-wall.x1, -wall.x2),
+      maxX: Math.min(
+        FLOOR_PLAN_WIDTH - wall.x1,
+        FLOOR_PLAN_WIDTH - wall.x2,
+      ),
+      minY: Math.max(-wall.y1, -wall.y2),
+      maxY: Math.min(
+        FLOOR_PLAN_HEIGHT - wall.y1,
+        FLOOR_PLAN_HEIGHT - wall.y2,
+      ),
+    }
+  }
+
+  function snapWallOffset(wall: FloorWall, x: number, y: number) {
+    const bounds = wallMoveBounds(wall)
+    return {
+      x: snapOffset(x, bounds.minX, bounds.maxX),
+      y: snapOffset(y, bounds.minY, bounds.maxY),
+    }
+  }
+
+  function startPan(pointerX: number, pointerY: number) {
+    panStartRef.current = { pointerX, pointerY, ...pan }
+    setSelectedWallId(null)
+    onSelect?.(null)
+  }
+
+  function startWall(clientX: number, clientY: number) {
+    const point = getWorldPoint(clientX, clientY)
+    if (!point) return
+
+    const start = {
+      x: snap(point.x, FLOOR_PLAN_WIDTH),
+      y: snap(point.y, FLOOR_PLAN_HEIGHT),
+    }
+    wallStartRef.current = start
+    setWallPreview({ x1: start.x, y1: start.y, x2: start.x, y2: start.y })
+    setSelectedWallId(null)
+    onSelect?.(null)
+  }
+
+  function moveWall(clientX: number, clientY: number) {
+    const start = wallStartRef.current
+    const point = getWorldPoint(clientX, clientY)
+    if (!start || !point) return
+
+    setWallPreview({
+      x1: start.x,
+      y1: start.y,
+      x2: snap(point.x, FLOOR_PLAN_WIDTH),
+      y2: snap(point.y, FLOOR_PLAN_HEIGHT),
+    })
+  }
+
+  function finishWall(clientX: number, clientY: number) {
+    const start = wallStartRef.current
+    const point = getWorldPoint(clientX, clientY)
+    if (start && point) {
+      const end = {
+        x: snap(point.x, FLOOR_PLAN_WIDTH),
+        y: snap(point.y, FLOOR_PLAN_HEIGHT),
+      }
+      if (Math.hypot(end.x - start.x, end.y - start.y) >= GRID) {
+        onAddWall?.({
+          x1: start.x,
+          y1: start.y,
+          x2: end.x,
+          y2: end.y,
+        })
+      }
+    }
+    wallStartRef.current = null
+    setWallPreview(null)
+  }
+
+  function movePan(pointerX: number, pointerY: number) {
+    const start = panStartRef.current
+    if (!start) return
+
+    setPan({
+      x: constrainPan(
+        start.x + (pointerX - start.pointerX) / (scale * zoom),
+        VIEW_W,
+        FLOOR_PLAN_WIDTH,
+        zoom,
+      ),
+      y: constrainPan(
+        start.y + (pointerY - start.pointerY) / (scale * zoom),
+        VIEW_H,
+        FLOOR_PLAN_HEIGHT,
+        zoom,
+      ),
+    })
+  }
+
+  function changeZoom(nextZoom: number) {
+    const boundedZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom))
+    const focusX = (VIEW_W / 2 - pan.x) / zoom
+    const focusY = (VIEW_H / 2 - pan.y) / zoom
+
+    setZoom(boundedZoom)
+    setPan({
+      x: constrainPan(
+        VIEW_W / 2 - focusX * boundedZoom,
+        VIEW_W,
+        FLOOR_PLAN_WIDTH,
+        boundedZoom,
+      ),
+      y: constrainPan(
+        VIEW_H / 2 - focusY * boundedZoom,
+        VIEW_H,
+        FLOOR_PLAN_HEIGHT,
+        boundedZoom,
+      ),
+    })
+  }
+
   const gridLines = []
-  for (let x = 0; x <= CANVAS_W; x += GRID) {
+  for (let x = 0; x <= FLOOR_PLAN_WIDTH; x += GRID) {
     gridLines.push(
-      <Line key={`v${x}`} points={[x, 0, x, CANVAS_H]} stroke="#e5e7eb" strokeWidth={1} />
+      <Line
+        key={`v${x}`}
+        points={[x, 0, x, FLOOR_PLAN_HEIGHT]}
+        stroke="#e5e7eb"
+        strokeWidth={1}
+        listening={false}
+      />
     )
   }
-  for (let y = 0; y <= CANVAS_H; y += GRID) {
+  for (let y = 0; y <= FLOOR_PLAN_HEIGHT; y += GRID) {
     gridLines.push(
-      <Line key={`h${y}`} points={[0, y, CANVAS_W, y]} stroke="#e5e7eb" strokeWidth={1} />
+      <Line
+        key={`h${y}`}
+        points={[0, y, FLOOR_PLAN_WIDTH, y]}
+        stroke="#e5e7eb"
+        strokeWidth={1}
+        listening={false}
+      />
     )
   }
 
   return (
-    <div ref={wrapRef} className="w-full overflow-hidden rounded-lg border">
-      <Stage
-        width={width}
-        height={CANVAS_H * scale}
-        scaleX={scale}
-        scaleY={scale}
-        onMouseDown={(e) => {
-          if (e.target === e.target.getStage()) onSelect?.(null)
-        }}
-        onTouchStart={(e) => {
-          if (e.target === e.target.getStage()) onSelect?.(null)
-        }}
-      >
-        <Layer listening={false}>
-          <Rect width={CANVAS_W} height={CANVAS_H} fill="#ffffff" />
-          {gridLines}
-        </Layer>
-
-        <Layer>
-          {placed.map((item) => {
-            const c = COLORS[item.status] ?? { fill: '#e5e7eb', stroke: '#6b7280' }
-            const selected = item.id === selectedId
-            return (
-              <Group
-                key={item.id}
-                x={item.x!}
-                y={item.y!}
-                draggable={editable}
-                onClick={() => onSelect?.(item.id)}
-                onTap={() => onSelect?.(item.id)}
-                onDragMove={(e) => {
-                  e.target.position({
-                    x: snap(e.target.x(), CANVAS_W - ITEM_W),
-                    y: snap(e.target.y(), CANVAS_H - ITEM_H),
-                  })
-                }}
-                onDragEnd={(e) => onMove?.(item.id, e.target.x(), e.target.y())}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {editable && (
+            <>
+              <button
+                type="button"
+                aria-pressed={tool === 'move'}
+                onClick={() => setTool('move')}
+                className={`app-button rounded-lg px-3 py-2 text-sm ${
+                  tool === 'move' ? 'ring-2 ring-gray-400' : ''
+                }`}
               >
-                <Rect
-                  width={ITEM_W}
-                  height={ITEM_H}
-                  fill={c.fill}
-                  stroke={selected ? '#2563eb' : c.stroke}
-                  strokeWidth={selected ? 3 : 1.5}
-                  cornerRadius={6}
+                Move
+              </button>
+              <button
+                type="button"
+                aria-pressed={tool === 'wall'}
+                onClick={() => {
+                  setTool('wall')
+                  setSelectedWallId(null)
+                }}
+                className={`app-button rounded-lg px-3 py-2 text-sm ${
+                  tool === 'wall' ? 'ring-2 ring-gray-400' : ''
+                }`}
+              >
+                Draw wall
+              </button>
+              {selectedWallId !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteWall?.(selectedWallId)
+                    setSelectedWallId(null)
+                  }}
+                  className="app-button rounded-lg px-3 py-2 text-sm"
+                >
+                  Delete wall
+                </button>
+              )}
+            </>
+          )}
+          <span className="text-xs text-gray-500">
+            {FEET_PER_GRID} ft per grid square
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            disabled={zoom <= MIN_ZOOM}
+            onClick={() => changeZoom(zoom - 0.2)}
+            className="app-button size-9 rounded-lg text-lg disabled:opacity-40"
+          >
+            −
+          </button>
+          <span className="min-w-12 text-center text-sm tabular-nums">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            disabled={zoom >= MAX_ZOOM}
+            onClick={() => changeZoom(zoom + 0.2)}
+            className="app-button size-9 rounded-lg text-lg disabled:opacity-40"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setZoom(1)
+              setPan({ x: 0, y: 0 })
+            }}
+            className="app-button rounded-lg px-3 py-2 text-sm"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={wrapRef}
+        className="relative w-full touch-none cursor-grab overflow-hidden rounded-lg border active:cursor-grabbing"
+      >
+        <Stage
+          width={width}
+          height={VIEW_H * scale}
+          scaleX={scale}
+          scaleY={scale}
+          onMouseMove={(e) => {
+            if (wallStartRef.current) {
+              moveWall(e.evt.clientX, e.evt.clientY)
+            } else {
+              movePan(e.evt.clientX, e.evt.clientY)
+            }
+          }}
+          onMouseUp={(e) => {
+            if (wallStartRef.current) {
+              finishWall(e.evt.clientX, e.evt.clientY)
+            }
+            panStartRef.current = null
+          }}
+          onMouseLeave={() => {
+            panStartRef.current = null
+            wallStartRef.current = null
+            setWallPreview(null)
+          }}
+          onTouchMove={(e) => {
+            const touches = e.evt.touches
+            if (touches.length >= 2) {
+              movePinchZoom(touches)
+              return
+            }
+            const touch = touches[0]
+            if (!touch) return
+            if (wallStartRef.current) {
+              moveWall(touch.clientX, touch.clientY)
+            } else {
+              movePan(touch.clientX, touch.clientY)
+            }
+          }}
+          onTouchEnd={(e) => {
+            if (pinchStartRef.current) {
+              pinchStartRef.current = null
+              wallStartRef.current = null
+              setWallPreview(null)
+              const remainingTouch = e.evt.touches[0]
+              panStartRef.current = remainingTouch
+                ? {
+                    pointerX: remainingTouch.clientX,
+                    pointerY: remainingTouch.clientY,
+                    ...pan,
+                  }
+                : null
+              return
+            }
+            const touch = e.evt.changedTouches[0]
+            if (wallStartRef.current && touch) {
+              finishWall(touch.clientX, touch.clientY)
+            }
+            const remainingTouch = e.evt.touches[0]
+            panStartRef.current = remainingTouch
+              ? {
+                  pointerX: remainingTouch.clientX,
+                  pointerY: remainingTouch.clientY,
+                  ...pan,
+                }
+              : null
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.target.getStage()) onSelect?.(null)
+          }}
+          onTouchStart={(e) => {
+            if (e.evt.touches.length >= 2) {
+              e.target.getStage()?.stopDrag()
+              if (!pinchStartRef.current) startPinchZoom(e.evt.touches)
+              return
+            }
+            if (e.target === e.target.getStage()) onSelect?.(null)
+          }}
+        >
+          <Layer>
+            <Group x={pan.x} y={pan.y} scaleX={zoom} scaleY={zoom}>
+              <Rect
+                name="canvas-background"
+                width={FLOOR_PLAN_WIDTH}
+                height={FLOOR_PLAN_HEIGHT}
+                fill="#ffffff"
+                onMouseDown={(e) => {
+                  if (editable && tool === 'wall') {
+                    startWall(e.evt.clientX, e.evt.clientY)
+                  } else {
+                    startPan(e.evt.clientX, e.evt.clientY)
+                  }
+                }}
+                onTouchStart={(e) => {
+                  if (e.evt.touches.length !== 1) return
+                  const touch = e.evt.touches[0]
+                  if (!touch) return
+                  if (editable && tool === 'wall') {
+                    startWall(touch.clientX, touch.clientY)
+                  } else {
+                    startPan(touch.clientX, touch.clientY)
+                  }
+                }}
+              />
+              {gridLines}
+              {placed.map((item) => {
+                const c = COLORS[item.status] ?? { fill: '#e5e7eb', stroke: '#6b7280' }
+                const selected = item.id === selectedId
+                return (
+                  <Group
+                    key={item.id}
+                    x={item.x!}
+                    y={item.y!}
+                    draggable={editable && tool === 'move'}
+                    listening={tool === 'move'}
+                    onClick={() => {
+                      setSelectedWallId(null)
+                      onSelect?.(item.id)
+                    }}
+                    onTap={() => {
+                      setSelectedWallId(null)
+                      onSelect?.(item.id)
+                    }}
+                    onDragMove={(e) => {
+                      e.target.position({
+                        x: snap(e.target.x(), FLOOR_PLAN_WIDTH - ITEM_W),
+                        y: snap(e.target.y(), FLOOR_PLAN_HEIGHT - ITEM_H),
+                      })
+                    }}
+                    onDragEnd={(e) => onMove?.(item.id, e.target.x(), e.target.y())}
+                  >
+                    <Rect
+                      width={ITEM_W}
+                      height={ITEM_H}
+                      fill={c.fill}
+                      stroke={selected ? '#2563eb' : c.stroke}
+                      strokeWidth={selected ? 3 : 1.5}
+                      cornerRadius={6}
+                    />
+                    <Text
+                      text={item.name}
+                      width={ITEM_W}
+                      height={ITEM_H}
+                      align="center"
+                      verticalAlign="middle"
+                      fontSize={12}
+                      fill="#111827"
+                      padding={4}
+                    />
+                  </Group>
+                )
+              })}
+              {walls.map((wall) => (
+                <Group key={wall.id}>
+                  <Line
+                    points={[wall.x1, wall.y1, wall.x2, wall.y2]}
+                    stroke={wall.id === selectedWallId ? '#904792' : '#1f2937'}
+                    strokeWidth={wall.id === selectedWallId ? 8 : 5}
+                    lineCap="round"
+                    hitStrokeWidth={20}
+                    listening={editable && tool === 'move'}
+                    draggable={editable && tool === 'move'}
+                    onClick={() => {
+                      if (editable && tool === 'move') {
+                        setSelectedWallId(wall.id)
+                        onSelect?.(null)
+                      }
+                    }}
+                    onTap={() => {
+                      if (editable && tool === 'move') {
+                        setSelectedWallId(wall.id)
+                        onSelect?.(null)
+                      }
+                    }}
+                    onDragStart={() => {
+                      setSelectedWallId(wall.id)
+                      onSelect?.(null)
+                    }}
+                    onDragMove={(e) => {
+                      const offset = snapWallOffset(
+                        wall,
+                        e.target.x(),
+                        e.target.y(),
+                      )
+                      e.target.position(offset)
+                    }}
+                    onDragEnd={(e) => {
+                      const offset = snapWallOffset(
+                        wall,
+                        e.target.x(),
+                        e.target.y(),
+                      )
+                      e.target.position({ x: 0, y: 0 })
+                      onUpdateWall?.({
+                        ...wall,
+                        x1: wall.x1 + offset.x,
+                        y1: wall.y1 + offset.y,
+                        x2: wall.x2 + offset.x,
+                        y2: wall.y2 + offset.y,
+                      })
+                    }}
+                  />
+                  {editable &&
+                    tool === 'move' &&
+                    selectedWallId === wall.id &&
+                    ([['x1', 'y1'], ['x2', 'y2']] as const).map(
+                      ([xKey, yKey]) => (
+                        <Circle
+                          key={xKey}
+                          x={wall[xKey]}
+                          y={wall[yKey]}
+                          radius={9}
+                          fill="white"
+                          stroke="#904792"
+                          strokeWidth={3}
+                          draggable
+                          onDragMove={(e) => {
+                            e.target.position({
+                              x: snap(e.target.x(), FLOOR_PLAN_WIDTH),
+                              y: snap(e.target.y(), FLOOR_PLAN_HEIGHT),
+                            })
+                          }}
+                          onDragEnd={(e) => {
+                            const x = snap(e.target.x(), FLOOR_PLAN_WIDTH)
+                            const y = snap(e.target.y(), FLOOR_PLAN_HEIGHT)
+                            e.target.position({
+                              x: wall[xKey],
+                              y: wall[yKey],
+                            })
+                            const nextWall = {
+                              ...wall,
+                              [xKey]: x,
+                              [yKey]: y,
+                            }
+                            if (
+                              Math.hypot(
+                                nextWall.x2 - nextWall.x1,
+                                nextWall.y2 - nextWall.y1,
+                              ) >= GRID
+                            ) {
+                              onUpdateWall?.(nextWall)
+                            }
+                          }}
+                        />
+                      ),
+                    )}
+                </Group>
+              ))}
+              {wallPreview && (
+                <Line
+                  points={[
+                    wallPreview.x1,
+                    wallPreview.y1,
+                    wallPreview.x2,
+                    wallPreview.y2,
+                  ]}
+                  stroke="#904792"
+                  strokeWidth={5}
+                  dash={[12, 8]}
+                  listening={false}
                 />
-                <Text
-                  text={item.name}
-                  width={ITEM_W}
-                  height={ITEM_H}
-                  align="center"
-                  verticalAlign="middle"
-                  fontSize={12}
-                  fill="#111827"
-                  padding={4}
-                />
-              </Group>
-            )
-          })}
-        </Layer>
-      </Stage>
+              )}
+            </Group>
+          </Layer>
+        </Stage>
+        <div
+          role="img"
+          aria-label={`${SCALE_BAR_FEET} foot scale bar; each grid square represents ${FEET_PER_GRID} feet`}
+          className="pointer-events-none absolute bottom-3 left-3 rounded-lg border bg-white/90 px-3 py-2 text-xs text-gray-900 shadow"
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className="block h-0.5 bg-gray-900"
+              style={{ width: SCALE_BAR_UNITS * scale * zoom }}
+            />
+            <span className="font-medium">{SCALE_BAR_FEET} ft</span>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
