@@ -32,7 +32,7 @@ export default function AboutPage() {
 
       <Link
         href="/"
-        className="mt-8 inline-block rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-hover"
+        className="app-button mt-8 inline-block rounded-lg px-5 py-2.5 text-sm font-medium"
       >
         Back to home
       </Link>

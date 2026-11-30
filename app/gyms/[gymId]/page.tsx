@@ -37,7 +37,7 @@ export default async function GymHub({
           <Link
             key={s.slug}
             href={`/gyms/${gymId}/${s.slug}`}
-            className="rounded-lg border p-4 hover:border-accent hover:bg-accent-soft"
+            className="rounded-lg border p-4 hover:border-gray-900 hover:bg-gray-50"
           >
             <p className="font-semibold">{s.label}</p>
             <p className="text-sm text-gray-500">{s.desc}</p>

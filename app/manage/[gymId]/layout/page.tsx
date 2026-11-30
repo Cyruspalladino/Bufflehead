@@ -125,14 +125,14 @@ export default function ManageLayout() {
                   savePosition(item.id, spot.x, spot.y)
                   setSelectedId(item.id)
                 }}
-                className="rounded-lg border px-3 py-1.5 text-sm"
+                className="app-button rounded-lg px-3 py-1.5 text-sm"
               >
                 Place on floor
               </button>
             ) : (
               <button
                 onClick={() => savePosition(item.id, null, null)}
-                className="text-sm text-gray-500 underline"
+                className="app-button rounded-lg px-3 py-1.5 text-sm"
               >
                 Remove from floor
               </button>

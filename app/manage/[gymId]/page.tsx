@@ -86,12 +86,12 @@ export default function ManageGym() {
         ← Your gyms
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{gymName}</h1>
-      <Link href={`/manage/${gymId}/equipment`} className="mt-3 inline-block rounded-lg border px-4 py-2 text-sm">
+      <Link href={`/manage/${gymId}/equipment`} className="app-button mt-3 inline-block rounded-lg px-4 py-2 text-sm">
         Manage equipment
       </Link>
       <Link
         href={`/manage/${gymId}/layout`}
-        className="ml-2 mt-3 inline-block rounded-lg border px-4 py-2 text-sm"
+        className="app-button ml-2 mt-3 inline-block rounded-lg px-4 py-2 text-sm"
       >
         Edit floor plan
       </Link>
@@ -129,7 +129,7 @@ export default function ManageGym() {
               {issue.status !== 'in_progress' && issue.status !== 'resolved' && (
                 <button
                   onClick={() => setIssueStatus(issue.id, 'in_progress')}
-                  className="rounded-lg border px-3 py-1.5"
+                  className="app-button rounded-lg px-3 py-1.5"
                 >
                   Mark in progress
                 </button>
@@ -137,14 +137,14 @@ export default function ManageGym() {
               {issue.status !== 'resolved' ? (
                 <button
                   onClick={() => setIssueStatus(issue.id, 'resolved')}
-                  className="rounded-lg border px-3 py-1.5"
+                  className="app-button rounded-lg px-3 py-1.5"
                 >
                   Mark resolved
                 </button>
               ) : (
                 <button
                   onClick={() => setIssueStatus(issue.id, 'open')}
-                  className="rounded-lg border px-3 py-1.5"
+                  className="app-button rounded-lg px-3 py-1.5"
                 >
                   Reopen
                 </button>
@@ -152,14 +152,14 @@ export default function ManageGym() {
               {issue.equipment.status !== 'broken' ? (
                 <button
                   onClick={() => setEquipmentStatus(issue.equipment.id, 'broken')}
-                  className="rounded-lg border px-3 py-1.5"
+                  className="app-button rounded-lg px-3 py-1.5"
                 >
                   Mark equipment broken
                 </button>
               ) : (
                 <button
                   onClick={() => setEquipmentStatus(issue.equipment.id, 'working')}
-                  className="rounded-lg border px-3 py-1.5"
+                  className="app-button rounded-lg px-3 py-1.5"
                 >
                   Mark equipment working
                 </button>

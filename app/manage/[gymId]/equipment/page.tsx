@@ -171,7 +171,7 @@ export default function ManageEquipment() {
         <button
           type="submit"
           disabled={adding}
-          className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50"
+          className="app-button rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"
         >
           {adding ? 'Adding...' : 'Add'}
         </button>
@@ -202,13 +202,13 @@ export default function ManageEquipment() {
                 </select>
                 <button
                   onClick={() => saveEdit(item.id)}
-                  className="rounded-lg border px-3 py-2 text-sm"
+                  className="app-button rounded-lg px-3 py-2 text-sm"
                 >
                   Save
                 </button>
                 <button
                   onClick={() => setEditingId(null)}
-                  className="px-2 text-sm text-gray-500 underline"
+                  className="app-button rounded-lg px-3 py-2 text-sm"
                 >
                   Cancel
                 </button>
@@ -233,13 +233,13 @@ export default function ManageEquipment() {
                   </select>
                   <button
                     onClick={() => startEdit(item)}
-                    className="text-sm text-gray-500 underline"
+                    className="app-button rounded-lg px-3 py-1.5 text-sm"
                   >
                     Edit
                   </button>
                   <button
                     onClick={() => removeItem(item)}
-                    className="text-sm text-red-500 underline"
+                    className="app-button rounded-lg px-3 py-1.5 text-sm"
                   >
                     Remove
                   </button>

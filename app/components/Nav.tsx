@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from "next/image";
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -47,11 +48,20 @@ export default function Nav() {
 
   return (
     <nav className="flex items-center justify-between border-b px-6 py-4">
-      <Link href={homeHref} className="text-lg font-bold text-accent">
-        Bufflehead
+      <Link
+        href={homeHref}
+        className="flex items-end gap-2 text-[clamp(1.25rem,2.5vw,2rem)] font-bold text-white"
+      >
+<Image
+      src="/logo.jpg"
+      alt=""
+      width={64}
+      height={64}
+      className="size-16 shrink-0 object-contain"
+    />        Bufflehead
       </Link>
 
-      <div className="flex items-center gap-5 text-sm">
+      <div className="flex items-center gap-5 text-base">
         <Link href="/about" className="hover:underline">
           About
         </Link>
@@ -70,7 +80,7 @@ export default function Nav() {
           )}
 
           {loggedIn ? (
-            <button onClick={logout} className="rounded-lg border px-3 py-1.5">
+            <button onClick={logout} className="app-button rounded-lg px-3 py-1.5">
               Log out
             </button>
           ) : (
@@ -80,7 +90,7 @@ export default function Nav() {
               </Link>
               <Link
                 href="/signup"
-                className="rounded-lg border px-3 py-1.5"
+                className="app-button rounded-lg px-3 py-1.5"
               >
                 Sign up
               </Link>

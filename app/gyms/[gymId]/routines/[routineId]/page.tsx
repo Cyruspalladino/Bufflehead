@@ -224,7 +224,7 @@ export default function RoutineDetail() {
                 </div>
                 <button
                   onClick={() => removeItem(item.id)}
-                  className="text-sm text-red-500 underline"
+                  className="app-button rounded-lg px-3 py-1.5 text-sm"
                 >
                   Remove
                 </button>
@@ -274,14 +274,14 @@ export default function RoutineDetail() {
                 <li key={ex.id}>
                   <button
                     onClick={() => addExercise(ex.id)}
-                    className="flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm hover:bg-gray-50 hover:text-black"
+                    className="app-button flex w-full items-center justify-between gap-3 rounded-lg p-3 text-left text-sm"
                   >
                     <span>
                       {ex.name}
                       {ex.created_by && (
-                        <span className="ml-2 text-xs text-gray-500">custom</span>
+                        <span className="ml-2 text-xs text-white/75">custom</span>
                       )}
-                      <span className="block text-xs text-gray-500">
+                      <span className="block text-xs text-white/75">
                         {ex.equipment_name ?? 'Bodyweight'}
                       </span>
                     </span>
@@ -305,7 +305,7 @@ export default function RoutineDetail() {
             setShowCustom(true)
             setCustomName(query)
           }}
-          className="mt-3 text-sm text-gray-500 underline"
+          className="app-button mt-3 rounded-lg px-3 py-1.5 text-sm"
         >
           + Create custom exercise
         </button>
@@ -340,14 +340,14 @@ export default function RoutineDetail() {
             <div className="flex items-center gap-3">
               <button
                 type="submit"
-                className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black"
+                className="app-button rounded-lg px-4 py-2 text-sm font-medium"
               >
                 Create and add
               </button>
               <button
                 type="button"
                 onClick={() => setShowCustom(false)}
-                className="text-sm text-gray-500 underline"
+                className="app-button rounded-lg px-3 py-1.5 text-sm"
               >
                 Cancel
               </button>

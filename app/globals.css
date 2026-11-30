@@ -1,26 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --accent: #dc2626;
-  --accent-hover: #b91c1c;
-  --accent-soft: #fef2f2;
+  --background: #ededed;
+  --foreground: #111111;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-soft: var(--accent-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
+    --background: #111111;
     --foreground: #ededed;
   }
 }
@@ -29,4 +23,36 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* 1. Define custom properties to let the browser animate colors inside a gradient */
+@property --btn-color-1 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #000000;
+}
+
+@property --btn-color-2 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #000000;
+}
+
+.app-button {
+  background-image: linear-gradient(90deg, var(--btn-color-1), var(--btn-color-2));
+  color: #ededed;
+  
+  transition: --btn-color-1 450ms ease, --btn-color-2 450ms ease;
+
+  border: 2px solid #ededed; 
+  
+    border-radius: 8px; 
+
+}
+
+.app-button:hover:not(:disabled) {
+  --btn-color-1: #35a894;
+  --btn-color-2: #904792;
+  --border-color: #35a894;
+  color: #ffffff;
 }

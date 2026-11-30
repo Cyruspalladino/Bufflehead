@@ -109,7 +109,7 @@ export default function MemberHome() {
         {myGyms.length > 0 && (
           <button
             onClick={() => (adding ? closeGymSearch() : openGymSearch())}
-            className="rounded-lg border px-3 py-1.5 text-sm"
+            className="app-button rounded-lg px-3 py-1.5 text-sm"
           >
             {adding ? 'Cancel' : '+ Add a gym'}
           </button>
@@ -125,7 +125,7 @@ export default function MemberHome() {
           {!adding && (
             <button
               onClick={openGymSearch}
-              className="mt-4 rounded-lg border px-4 py-2"
+              className="app-button mt-4 rounded-lg px-4 py-2"
             >
               Add a gym
             </button>
@@ -146,7 +146,7 @@ export default function MemberHome() {
               </Link>
               <button
                 onClick={() => removeGym(gym.id)}
-                className="ml-4 text-sm text-gray-500 underline"
+                className="app-button ml-4 rounded-lg px-3 py-1.5 text-sm"
               >
                 Remove
               </button>
@@ -190,11 +190,11 @@ export default function MemberHome() {
                         type="button"
                         onClick={() => selectGym(gym)}
                         onMouseDown={(event) => event.preventDefault()}
-                        className="w-full px-4 py-3 text-left hover:bg-accent-soft"
+                        className="app-button w-full px-4 py-3 text-left"
                       >
                         <p className="font-semibold">{gym.name}</p>
                         {gym.address && (
-                          <p className="mt-1 text-sm text-gray-500">{gym.address}</p>
+                          <p className="mt-1 text-sm text-white/75">{gym.address}</p>
                         )}
                       </button>
                     </li>
@@ -223,7 +223,7 @@ export default function MemberHome() {
                   <button
                     type="button"
                     onClick={() => addGym(selectedGymId)}
-                    className="ml-4 rounded-lg bg-accent px-4 py-2 text-sm text-white hover:bg-accent-hover"
+                    className="app-button ml-4 rounded-lg px-4 py-2 text-sm"
                   >
                     Add
                   </button>

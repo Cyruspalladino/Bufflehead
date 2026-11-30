@@ -86,7 +86,7 @@ export default function RoutinesPage() {
         <button
           type="submit"
           disabled={creating}
-          className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50"
+          className="app-button rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"
         >
           {creating ? 'Creating...' : 'Create'}
         </button>
@@ -105,7 +105,7 @@ export default function RoutinesPage() {
             </Link>
             <button
               onClick={() => deleteRoutine(r)}
-              className="text-sm text-red-500 underline"
+              className="app-button rounded-lg px-3 py-1.5 text-sm"
             >
               Delete
             </button>

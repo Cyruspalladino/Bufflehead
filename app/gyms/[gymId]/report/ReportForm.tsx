@@ -59,7 +59,7 @@ export default function ReportForm({
         </p>
         <Link
           href={`/gyms/${gymId}/equipment`}
-          className="mt-4 inline-block rounded-lg border px-4 py-2 text-sm"
+          className="app-button mt-4 inline-block rounded-lg px-4 py-2 text-sm"
         >
           Back to equipment
         </Link>
@@ -99,7 +99,7 @@ export default function ReportForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-white p-3 font-medium text-black disabled:opacity-50"
+        className="app-button w-full rounded-lg p-3 font-medium disabled:opacity-50"
       >
         {loading ? 'Sending...' : 'Submit report'}
       </button>
