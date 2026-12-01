@@ -43,7 +43,13 @@ export default function ManageLayout() {
       height: Number(r.layout_height) || FLOOR_PLAN_DEFAULT_ITEM_HEIGHT,
     }))
     const labels = unitLabels(mapped)
-    setItems(mapped.map((i) => ({ ...i, name: labels.get(i.id) ?? i.name })))
+    setItems(
+      mapped.map((i) => ({
+        ...i,
+        displayName: i.name,
+        name: labels.get(i.id) ?? i.name,
+      })),
+    )
   }, [gymId])
 
   const loadWalls = useCallback(async () => {

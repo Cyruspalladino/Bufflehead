@@ -28,6 +28,7 @@ const MAX_ZOOM = 2.5
 export type FloorItem = {
   id: number
   name: string
+  displayName?: string
   status: string
   x: number | null
   y: number | null
@@ -945,7 +946,7 @@ export default function FloorPlan({
                     <Text
                       x={itemOffsetX}
                       y={itemOffsetY}
-                      text={item.name}
+                      text={item.displayName ?? item.name}
                       width={itemWidth}
                       height={itemHeight}
                       align="center"
@@ -1234,7 +1235,7 @@ export default function FloorPlan({
                     cornerRadius={6}
                   />
                   <Text
-                    text={dropPreviewItem.name}
+                    text={dropPreviewItem.displayName ?? dropPreviewItem.name}
                     width={dropPreviewItem.width || ITEM_W}
                     height={dropPreviewItem.height || ITEM_H}
                     align="center"

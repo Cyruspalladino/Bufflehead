@@ -34,7 +34,11 @@ export default async function LayoutPage({
   }))
 
   const labels = unitLabels(mapped)
-  const items = mapped.map((i) => ({ ...i, name: labels.get(i.id) ?? i.name }))
+  const items = mapped.map((i) => ({
+    ...i,
+    displayName: i.name,
+    name: labels.get(i.id) ?? i.name,
+  }))
 
   return (
     <main className="mx-auto w-full max-w-4xl p-6">
