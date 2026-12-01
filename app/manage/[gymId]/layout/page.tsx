@@ -333,14 +333,7 @@ export default function ManageLayout() {
       </Link>
       <h1 className="mt-2 text-2xl font-bold">{gymName}: Floor plan</h1>
       <p className="mb-4 mt-1 text-sm text-gray-500">
-        Drag equipment from the menu onto the grid. Use the Draw wall button
-        above the menu to add one wall at a time. Drag the empty grid to move
-        around; walls and equipment snap to the grid. Drag a wall to move it or
-        an endpoint to resize it. Select a wall and press Ctrl/Cmd+C then
-        Ctrl/Cmd+V to duplicate it. Pinch to zoom on touchscreens. Press
-        Backspace or Delete to remove a selected item from the floor plan.
-        Drag a green side handle to resize one direction, or the corner handle
-        to resize both dimensions. Save or discard your layout changes when
+        Drag equipment from the menu onto the grid. Save or discard your layout changes when
         you are done.
       </p>
 
