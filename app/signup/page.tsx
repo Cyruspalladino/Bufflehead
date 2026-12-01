@@ -103,11 +103,13 @@ export default function SignupPage() {
                   type="button"
                   aria-pressed={role === r}
                   onClick={() => setRole(r)}
-                  className={`app-button rounded-lg px-3 py-3 text-sm ${
-                    role === r ? 'ring-2 ring-gray-400' : ''
+                  className={`app-button flex min-h-16 flex-col items-center justify-center rounded-lg px-3 py-2 text-sm transition ${
+                    role === r
+                      ? 'ring-2 ring-[#35a894] ring-offset-2 ring-offset-white shadow-md dark:ring-offset-gray-900'
+                      : 'opacity-75 hover:opacity-100'
                   }`}
                 >
-                  {r === 'member' ? 'Gym member' : 'Gym manager'}
+                  <span>{r === 'member' ? 'Gym member' : 'Gym manager'}</span>
                 </button>
               ))}
             </div>

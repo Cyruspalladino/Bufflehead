@@ -37,71 +37,52 @@ export default function Home() {
               href="/signup"
               className="app-button rounded-lg px-6 py-3 font-medium"
             >
-              Get started
+              Sign up
             </Link>
+          </div>
+        </div>
+
+        <div className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white/90 p-5 shadow-xl shadow-neutral-900/5 dark:border-neutral-700 dark:bg-neutral-900/90 sm:p-7">
+          <div
+            aria-hidden="true"
+            className="absolute -right-14 -top-16 size-48 rounded-full bg-[#35a894]/10 blur-3xl"
+          />
+          <div className="relative">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-neutral-400">
+              What you can do
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight">
+              Make your next gym visit easier.
+            </h2>
+            <ul className="mt-5 space-y-3">
+              {features.map((feature) => (
+                <li
+                  key={feature.number}
+                  className="flex gap-3 rounded-xl border border-neutral-200 bg-neutral-50/80 p-3 dark:border-neutral-700 dark:bg-neutral-800/70"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#35a894]/15 to-[#904792]/15 text-xs font-bold text-[#247f73] dark:text-[#70c9b8]">
+                    {feature.number}
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold">{feature.title}</p>
+                    <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">
+                      {feature.description}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
+            <p className="text-sm text-neutral-600 dark:text-neutral-300">
+              Already have an account?
+            </p>
             <Link
               href="/login"
-              className="app-button rounded-lg px-6 py-3 font-medium"
+              className="app-button rounded-lg px-4 py-2 text-sm font-medium"
             >
               Log in
             </Link>
-          </div>
-          <p className="mt-4 text-sm text-neutral-500">
-            For gym members and managers.
-          </p>
-        </div>
-
-        <div
-          role="img"
-          aria-label="Illustrative gym overview showing equipment zones and a floor plan"
-          className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-xl dark:border-neutral-700 dark:bg-neutral-900 sm:p-7"
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold">Gym overview</p>
-              <p className="mt-1 text-xs text-neutral-500">
-                A clearer view of your space
-              </p>
-            </div>
-            <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-              Preview
-            </span>
-          </div>
-
-          <div className="mt-5 grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-3 rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-4 dark:border-neutral-600 dark:bg-neutral-800 sm:p-5">
-            <div className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <span className="size-2 rounded-full bg-[#35a894]" />
-              <span className="text-xs font-medium">Strength</span>
-            </div>
-            <div className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <span className="size-2 rounded-full bg-[#904792]" />
-              <span className="text-xs font-medium">Free weights</span>
-            </div>
-            <div className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <span className="size-2 rounded-full bg-neutral-400" />
-              <span className="text-xs font-medium">Cardio</span>
-            </div>
-            <div className="col-span-2 flex items-center justify-center rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <span className="text-xs font-medium text-neutral-500">
-                Open training area
-              </span>
-            </div>
-            <div className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <span className="size-2 rounded-full bg-[#35a894]" />
-              <span className="text-xs font-medium">Machines</span>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs text-neutral-500">
-            <span className="rounded-lg bg-neutral-100 px-2 py-2 dark:bg-neutral-800">
-              Equipment
-            </span>
-            <span className="rounded-lg bg-neutral-100 px-2 py-2 dark:bg-neutral-800">
-              Floor plan
-            </span>
-            <span className="rounded-lg bg-neutral-100 px-2 py-2 dark:bg-neutral-800">
-              Routines
-            </span>
           </div>
         </div>
       </section>
