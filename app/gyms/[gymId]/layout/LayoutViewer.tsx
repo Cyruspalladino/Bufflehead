@@ -94,6 +94,7 @@ export default function LayoutViewer({
           walls={walls}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          initialFitReady={wallsLoaded}
         />
       ) : (
         <p className="text-gray-500">

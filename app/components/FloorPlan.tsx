@@ -18,7 +18,8 @@ const ITEM_W = FLOOR_PLAN_DEFAULT_ITEM_WIDTH
 const ITEM_H = FLOOR_PLAN_DEFAULT_ITEM_HEIGHT
 const ITEM_MIN_SIZE = FLOOR_PLAN_GRID * 2
 const ITEM_RESIZE_HANDLE_LENGTH = 18
-const ITEM_RESIZE_HANDLE_THICKNESS = 8
+const ITEM_RESIZE_HANDLE_THICKNESS = 6
+const ITEM_RESIZE_CORNER_SIZE = 12
 const FEET_PER_GRID = FLOOR_PLAN_FEET_PER_GRID
 const SCALE_BAR_FEET = 10
 const SCALE_BAR_UNITS = (SCALE_BAR_FEET / FEET_PER_GRID) * GRID
@@ -45,7 +46,7 @@ export type FloorWall = {
 }
 
 type WallCoordinates = Omit<FloorWall, 'id'>
-type ItemResizeEdge = 'top' | 'right' | 'bottom' | 'left'
+type ItemResizeEdge = 'top' | 'right' | 'bottom' | 'left' | 'corner'
 type ItemResizeGeometry = {
   id: number
   x: number
@@ -76,7 +77,10 @@ function resizeItemFromHandle(
   const originY = item.y ?? 0
   const originalWidth = item.width || ITEM_W
   const originalHeight = item.height || ITEM_H
-  const handleHalf = ITEM_RESIZE_HANDLE_THICKNESS / 2
+  const handleHalf =
+    edge === 'corner'
+      ? ITEM_RESIZE_CORNER_SIZE / 2
+      : ITEM_RESIZE_HANDLE_THICKNESS / 2
   const right = originX + originalWidth
   const bottom = originY + originalHeight
   let x = originX
@@ -105,7 +109,7 @@ function resizeItemFromHandle(
       Math.max(0, snap(originY + handleY + handleHalf, FLOOR_PLAN_HEIGHT)),
     )
     height = bottom - y
-  } else {
+  } else if (edge === 'bottom') {
     const newBottom = Math.min(
       FLOOR_PLAN_HEIGHT,
       Math.max(
@@ -113,6 +117,23 @@ function resizeItemFromHandle(
         snap(originY + handleY + handleHalf, FLOOR_PLAN_HEIGHT),
       ),
     )
+    height = newBottom - originY
+  } else {
+    const newRight = Math.min(
+      FLOOR_PLAN_WIDTH,
+      Math.max(
+        originX + ITEM_MIN_SIZE,
+        snap(originX + handleX + handleHalf, FLOOR_PLAN_WIDTH),
+      ),
+    )
+    const newBottom = Math.min(
+      FLOOR_PLAN_HEIGHT,
+      Math.max(
+        originY + ITEM_MIN_SIZE,
+        snap(originY + handleY + handleHalf, FLOOR_PLAN_HEIGHT),
+      ),
+    )
+    width = newRight - originX
     height = newBottom - originY
   }
 
@@ -128,6 +149,13 @@ function resizeHandlePosition(
   const offsetY = geometry.y - (item.y ?? 0)
   const half = ITEM_RESIZE_HANDLE_THICKNESS / 2
 
+  if (edge === 'corner') {
+    const cornerHalf = ITEM_RESIZE_CORNER_SIZE / 2
+    return {
+      x: offsetX + geometry.width - cornerHalf,
+      y: offsetY + geometry.height - cornerHalf,
+    }
+  }
   if (edge === 'left') {
     return {
       x: offsetX - half,
@@ -195,6 +223,7 @@ export default function FloorPlan({
   draggedItemId = null,
   drawingWall = false,
   onDrawWallComplete,
+  initialFitReady = true,
 }: {
   items: FloorItem[]
   editable?: boolean
@@ -216,6 +245,7 @@ export default function FloorPlan({
   draggedItemId?: number | null
   drawingWall?: boolean
   onDrawWallComplete?: () => void
+  initialFitReady?: boolean
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const panStartRef = useRef<{
@@ -231,6 +261,8 @@ export default function FloorPlan({
     worldX: number
     worldY: number
   } | null>(null)
+  const hasInitialFit = useRef(false)
+  const initialView = useRef({ zoom: 1, pan: centeredPan(1) })
   const [width, setWidth] = useState(VIEW_W)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState(() => centeredPan(1))
@@ -256,9 +288,14 @@ export default function FloorPlan({
   }, [draggedItemId])
 
   useEffect(() => {
-    if (!drawingWall) return
-    setSelectedWallId(null)
-    onSelect?.(null)
+    if (drawingWall) {
+      setSelectedWallId(null)
+      onSelect?.(null)
+      return
+    }
+
+    wallStartRef.current = null
+    setWallPreview(null)
   }, [drawingWall, onSelect])
 
   useEffect(() => {
@@ -395,6 +432,68 @@ export default function FloorPlan({
     setWidth(el.clientWidth)
     return () => ro.disconnect()
   }, [])
+
+  useEffect(() => {
+    if (!initialFitReady || hasInitialFit.current) return
+
+    const bounds: { left: number; top: number; right: number; bottom: number }[] =
+      []
+    for (const item of items) {
+      if (item.x === null || item.y === null) continue
+      bounds.push({
+        left: item.x,
+        top: item.y,
+        right: item.x + (item.width || ITEM_W),
+        bottom: item.y + (item.height || ITEM_H),
+      })
+    }
+    for (const wall of walls) {
+      bounds.push({
+        left: Math.min(wall.x1, wall.x2),
+        top: Math.min(wall.y1, wall.y2),
+        right: Math.max(wall.x1, wall.x2),
+        bottom: Math.max(wall.y1, wall.y2),
+      })
+    }
+    if (bounds.length === 0) return
+
+    const left = Math.min(...bounds.map((bound) => bound.left))
+    const top = Math.min(...bounds.map((bound) => bound.top))
+    const right = Math.max(...bounds.map((bound) => bound.right))
+    const bottom = Math.max(...bounds.map((bound) => bound.bottom))
+    const padding = 40
+    const fitZoom = Math.min(
+      MAX_ZOOM,
+      Math.max(
+        MIN_ZOOM,
+        Math.min(
+          (VIEW_W - padding * 2) / Math.max(right - left, GRID),
+          (VIEW_H - padding * 2) / Math.max(bottom - top, GRID),
+        ),
+      ),
+    )
+    const centerX = (left + right) / 2
+    const centerY = (top + bottom) / 2
+    const fitPan = {
+      x: constrainPan(
+        VIEW_W / 2 - centerX * fitZoom,
+        VIEW_W,
+        FLOOR_PLAN_WIDTH,
+        fitZoom,
+      ),
+      y: constrainPan(
+        VIEW_H / 2 - centerY * fitZoom,
+        VIEW_H,
+        FLOOR_PLAN_HEIGHT,
+        fitZoom,
+      ),
+    }
+
+    initialView.current = { zoom: fitZoom, pan: fitPan }
+    setZoom(fitZoom)
+    setPan(fitPan)
+    hasInitialFit.current = true
+  }, [initialFitReady, items, walls])
 
   const scale = width / VIEW_W
   const placed = items.filter((i) => i.x !== null && i.y !== null)
@@ -686,8 +785,8 @@ export default function FloorPlan({
           <button
             type="button"
             onClick={() => {
-              setZoom(1)
-              setPan(centeredPan(1))
+              setZoom(initialView.current.zoom)
+              setPan(initialView.current.pan)
             }}
             className="app-button rounded-lg px-3 py-2 text-sm"
           >
@@ -959,9 +1058,10 @@ export default function FloorPlan({
                       !drawingWall &&
                       selected &&
                       onResizeItem && (
-                        (['top', 'right', 'bottom', 'left'] as const).map(
+                        (['top', 'right', 'bottom', 'left', 'corner'] as const).map(
                           (edge) => {
                             const vertical = edge === 'left' || edge === 'right'
+                            const corner = edge === 'corner'
                             const handlePosition = resizeHandlePosition(
                               edge,
                               {
@@ -973,27 +1073,33 @@ export default function FloorPlan({
                               },
                               item,
                             )
-                            const cursor = vertical
-                              ? 'ew-resize'
-                              : 'ns-resize'
+                            const cursor = corner
+                              ? 'nwse-resize'
+                              : vertical
+                                ? 'ew-resize'
+                                : 'ns-resize'
 
                             return (
                               <Rect
                                 key={`${edge}-${item.x}-${item.y}-${item.width}-${item.height}`}
                                 {...handlePosition}
                                 width={
-                                  vertical
-                                    ? ITEM_RESIZE_HANDLE_THICKNESS
-                                    : ITEM_RESIZE_HANDLE_LENGTH
+                                  corner
+                                    ? ITEM_RESIZE_CORNER_SIZE
+                                    : vertical
+                                      ? ITEM_RESIZE_HANDLE_THICKNESS
+                                      : ITEM_RESIZE_HANDLE_LENGTH
                                 }
                                 height={
-                                  vertical
-                                    ? ITEM_RESIZE_HANDLE_LENGTH
-                                    : ITEM_RESIZE_HANDLE_THICKNESS
+                                  corner
+                                    ? ITEM_RESIZE_CORNER_SIZE
+                                    : vertical
+                                      ? ITEM_RESIZE_HANDLE_LENGTH
+                                      : ITEM_RESIZE_HANDLE_THICKNESS
                                 }
                                 fill="#35a894"
                                 stroke="white"
-                                strokeWidth={2}
+                                strokeWidth={1.5}
                                 cornerRadius={3}
                                 hitStrokeWidth={8}
                                 draggable
