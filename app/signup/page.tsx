@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import Image from 'next/image'
 import { supabase } from '@/lib/supabase'
 
 export default function SignupPage() {
@@ -36,6 +37,37 @@ export default function SignupPage() {
   return (
     <main className="flex flex-1 items-center justify-center px-6 py-12">
       <section className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+        <Link
+          href="/"
+          className="mb-5 flex items-center justify-center gap-2 font-semibold"
+        >
+          <Image
+            src="/logo.png"
+            alt=""
+            width={40}
+            height={40}
+            className="size-10 object-contain"
+          />
+          <span>Bufflehead</span>
+        </Link>
+        <nav
+          aria-label="Account"
+          className="mb-7 grid grid-cols-2 rounded-lg bg-gray-100 p-1 dark:bg-gray-800"
+        >
+          <Link
+            href="/login"
+            className="rounded-md px-3 py-2 text-center text-sm font-medium text-gray-500 transition hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+          >
+            Log in
+          </Link>
+          <Link
+            href="/signup"
+            aria-current="page"
+            className="rounded-md bg-white px-3 py-2 text-center text-sm font-medium shadow-sm dark:bg-gray-700"
+          >
+            Sign up
+          </Link>
+        </nav>
         <div className="text-center">
           <h1 className="text-3xl font-bold">Create your account</h1>
           <p className="mt-2 text-sm text-gray-500">
@@ -129,13 +161,6 @@ export default function SignupPage() {
             {loading ? 'Creating account...' : 'Create account'}
           </button>
         </form>
-
-        <p className="mt-6 text-center text-sm text-gray-500">
-          Already have an account?{' '}
-          <Link href="/login" className="font-medium text-gray-900 underline dark:text-white">
-            Log in
-          </Link>
-        </p>
       </section>
     </main>
   )

@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react'
 import Image from "next/image";
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 
 export default function Nav() {
+  const pathname = usePathname()
   const router = useRouter()
   const [loaded, setLoaded] = useState(false)
   const [loggedIn, setLoggedIn] = useState(false)
@@ -46,6 +47,8 @@ export default function Nav() {
 
   const homeHref = !loggedIn ? '/' : role === 'manager' ? '/manage' : '/home'
 
+  if (pathname === '/login' || pathname === '/signup') return null
+
   return (
     <nav
       aria-label="Main navigation"
@@ -67,13 +70,6 @@ export default function Nav() {
         </Link>
 
         <div className="flex items-center gap-4 text-sm text-white sm:gap-8 sm:text-base">
-          <Link
-            href="/about"
-            className="text-white/75 transition-colors hover:text-white hover:underline"
-          >
-            About
-          </Link>
-
           {loaded && (
             <>
               {loggedIn && role === 'member' && (

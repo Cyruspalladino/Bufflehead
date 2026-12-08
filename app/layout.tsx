@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 import Nav from "./components/Nav";
 
@@ -27,6 +28,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-screen flex-col font-sans">
         <Nav />
         {children}
+        <footer className="border-t border-neutral-200 px-6 py-5 text-center text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+          <Link
+            href="/about"
+            className="transition-colors hover:text-neutral-900 hover:underline dark:hover:text-white"
+          >
+            About
+          </Link>
+        </footer>
       </body>
     </html>
   );
