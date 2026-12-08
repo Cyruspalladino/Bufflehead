@@ -25,7 +25,7 @@ export default function Home() {
   return (
     <main className="relative isolate -mt-20 w-full flex-1 bg-gradient-to-br from-[#d8f3ed] via-[#ededed] to-[#ead9ee] pt-20 dark:from-[#173b35] dark:via-[#111111] dark:to-[#351d38] sm:-mt-24 sm:pt-24">
       <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-6 py-14 md:grid-cols-2 md:gap-16 md:py-24">
-        <div>
+        <div className="relative">
           <h1 className="mt-6 max-w-xl text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
             Know your gym before you go.
           </h1>
@@ -40,6 +40,19 @@ export default function Home() {
               Sign up
             </Link>
           </div>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 42 48"
+            className="pointer-events-none absolute left-10 top-full size-12 text-neutral-500 dark:text-neutral-300 md:left-50 md:top-[calc(90%)] md:size-48"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M9 5 C10 22 24 26 36 40" />
+            <path d="M24 37 L36 40 L36 28" strokeLinejoin="miter" />
+          </svg>
         </div>
 
         <div className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white/90 p-5 shadow-xl shadow-neutral-900/5 dark:border-neutral-700 dark:bg-neutral-900/90 sm:p-7">
