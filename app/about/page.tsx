@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import BackToHome from './BackToHome'
 
 export const metadata: Metadata = {
   title: 'About | Bufflehead',
@@ -35,12 +35,7 @@ export default function AboutPage() {
             Bufflehead helps gym members and managers keep equipment
             information, floor plans, and workout routines in one place.
           </p>
-          <Link
-            href="/"
-            className="app-button mt-7 inline-flex rounded-xl px-5 py-3 text-sm font-medium"
-          >
-            Back to home
-          </Link>
+          <BackToHome />
         </div>
       </section>
 

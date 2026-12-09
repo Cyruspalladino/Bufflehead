@@ -41,6 +41,8 @@ export default function Nav() {
   }, [])
 
   async function logout() {
+    if (!window.confirm('Are you sure you want to log out?')) return
+
     await supabase.auth.signOut()
     router.push('/')
   }
