@@ -25,6 +25,10 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 /* 1. Define custom properties to let the browser animate colors inside a gradient */
 @property --btn-color-1 {
   syntax: '<color>';
@@ -53,7 +57,6 @@ body {
 .app-button:hover:not(:disabled) { 
   --btn-color-1: #35a89596;
   --btn-color-2: #904792b6;
-  --border-color: #35a89596;
   color: #ffffff;
 }
 

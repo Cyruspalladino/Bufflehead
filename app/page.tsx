@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 
 const features = [
@@ -32,14 +33,6 @@ export default function Home() {
           <p className="mt-6 max-w-lg text-lg leading-8 text-neutral-600 dark:text-neutral-300">
             Find equipment, explore the layout, and plan your routine for any gym you visit.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              href="/signup"
-              className="app-button rounded-lg px-6 py-3 font-medium"
-            >
-              Sign up
-            </Link>
-          </div>
           <svg
             aria-hidden="true"
             viewBox="0 0 42 48"
@@ -53,6 +46,13 @@ export default function Home() {
             <path d="M9 5 C10 22 24 26 36 40" />
             <path d="M24 37 L36 40 L36 28" strokeLinejoin="miter" />
           </svg>
+          <Image
+            src="/logo.png"
+            alt=""
+            width={96}
+            height={96}
+            className="pointer-events-none absolute left-[4.5rem] -top-6 size-20 object-contain md:left-[25rem] md:top-[calc(100%-18rem)] md:size-40"
+          />
         </div>
 
         <div className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-white/90 p-5 shadow-xl shadow-neutral-900/5 dark:border-neutral-700 dark:bg-neutral-900/90 sm:p-7">
@@ -87,14 +87,17 @@ export default function Home() {
             </ul>
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
-            <p className="text-sm text-neutral-600 dark:text-neutral-300">
-              Already have an account?
-            </p>
             <Link
               href="/login"
               className="app-button rounded-lg px-4 py-2 text-sm font-medium"
             >
               Log in
+            </Link>
+            <Link
+              href="/signup"
+              className="app-button rounded-lg px-4 py-2 text-sm font-medium"
+            >
+              Sign up
             </Link>
           </div>
         </div>
@@ -153,10 +156,10 @@ export default function Home() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
       >
-        <div className="aurora-glow aurora-green pointer-events-none absolute -left-[12%] -top-[18%] h-[65vh] w-[65vw] rounded-full bg-[#35a894]/30 blur-[120px]" />
+        <div className="aurora-glow pointer-events-none absolute -left-[12%] -top-[18%] h-[65vh] w-[65vw] rounded-full bg-[#35a894]/30 blur-[120px]" />
         <div className="aurora-glow aurora-purple pointer-events-none absolute -right-[12%] top-[12%] h-[65vh] w-[65vw] rounded-full bg-[#904792]/30 blur-[120px]" />
         <div className="aurora-glow aurora-purple pointer-events-none absolute -bottom-[28%] left-[10%] h-[60vh] w-[60vw] rounded-full bg-[#904792]/20 blur-[120px]" />
-        <div className="aurora-glow aurora-green pointer-events-none absolute -bottom-[30%] right-[5%] h-[60vh] w-[60vw] rounded-full bg-[#35a894]/20 blur-[120px]" />
+        <div className="aurora-glow pointer-events-none absolute -bottom-[30%] right-[5%] h-[60vh] w-[60vw] rounded-full bg-[#35a894]/20 blur-[120px]" />
       </div>
     </main>
   );

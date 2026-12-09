@@ -450,7 +450,7 @@ export default function ManageLayout() {
                     <button
                       onClick={() => savePosition(item.id, null, null)}
                       disabled={isSaving}
-                      className="app-button shrink-0 rounded-lg px-3 py-1.5 text-sm"
+                      className="shrink-0 rounded-lg border-2 border-neutral-600 bg-neutral-800/70 px-3 py-1.5 text-sm font-medium text-white/80 transition-colors hover:border-neutral-600 hover:bg-red-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:opacity-50"
                     >
                       Remove
                     </button>
